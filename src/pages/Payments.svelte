@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
-  import { getAuthState, onAuthChange, signIn } from '../lib/auth';
+  import { authState, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import {
     getAllSettlements,
@@ -25,7 +25,6 @@
   import { MONTHS_HU, TOLERANCE } from '../lib/config';
 
   // State
-  let authState = $state(getAuthState());
   let loading = $state(true);
   
   let invoices = $state<Invoice[]>([]);
@@ -82,14 +81,9 @@
   let sortedSettlements = $derived([...settlements].sort((a, b) => (b.year - a.year) || (b.month - a.month)));
 
   onMount(() => {
-    const unsub = onAuthChange((s) => {
-      authState = s;
-    });
-
     initData();
 
     return () => {
-      unsub();
       if (toastTimer) clearTimeout(toastTimer);
     };
   });

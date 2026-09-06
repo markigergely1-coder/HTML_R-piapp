@@ -379,41 +379,36 @@ export async function refreshPushToken(
  * Ezt a main.ts-ben kell egyszer meghívni.
  */
 export function setupPushTokenKeepAlive(): void {
-  // Késleltetett import az auth modulból (ciklikus import elkerülése)
-  import('./auth').then(({ onAuthChange }) => {
-    let lastRefreshedUid = '';
-    onAuthChange(async (state) => {
-      if (state.loading || !state.user) {
-        lastRefreshedUid = '';
-        return;
-      }
-      // Ugyanazt a user-t ne frissítsük többször egy session-ben
-      if (lastRefreshedUid === state.user.uid) return;
-      lastRefreshedUid = state.user.uid;
-
-      // Kis késleltetés: ne lassítsa az első renderelést
-      await new Promise((r) => setTimeout(r, 2000));
-
-      try {
-        // Member adatok kellenek a push token frissítéshez
-        const { getMemberByEmail } = await import('./firestore');
-        const email = state.user!.email ?? '';
-        if (!email) return;
-        const member = await getMemberByEmail(email);
-        if (!member) return;
-
-        const result = await refreshPushToken(member.id, email);
-        if (result.action !== 'none' && result.action !== 'skipped') {
-          console.log(`[notifications] pushTokenKeepAlive: ${result.action}`);
+  import('firebase/auth').then(({ onAuthStateChanged }) => {
+    import('./firebase').then(({ auth }) => {
+      let lastRefreshedUid = '';
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          lastRefreshedUid = '';
+          return;
         }
-      } catch (err) {
-        // Graceful — token refresh hiba nem szabad hogy az appot elrontsa
-        console.warn('[notifications] pushTokenKeepAlive error:', err);
-      }
-    });
-  }).catch((err) => {
-    console.warn('[notifications] setupPushTokenKeepAlive: dynamic import failed:', err);
-  });
+        if (lastRefreshedUid === user.uid) return;
+        lastRefreshedUid = user.uid;
+
+        await new Promise((r) => setTimeout(r, 2000));
+
+        try {
+          const { getMemberByEmail } = await import('./firestore');
+          const email = user.email ?? '';
+          if (!email) return;
+          const member = await getMemberByEmail(email);
+          if (!member) return;
+
+          const result = await refreshPushToken(member.id, email);
+          if (result.action !== 'none' && result.action !== 'skipped') {
+            console.log(`[notifications] pushTokenKeepAlive: ${result.action}`);
+          }
+        } catch (err) {
+          console.warn('[notifications] pushTokenKeepAlive error:', err);
+        }
+      });
+    }).catch((err) => console.warn(err));
+  }).catch((err) => console.warn(err));
 }
 
 // ─────────────────────────────────────────────────────────────────

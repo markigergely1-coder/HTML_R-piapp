@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
-  import { getAuthState, onAuthChange, signIn } from '../lib/auth';
+  import { authState as auth, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import { getInitials } from '../lib/avatar';
   import {
@@ -12,8 +12,7 @@
     type Member,
   } from '../lib/firestore';
 
-  let auth = $state(getAuthState());
-  
+
   let members = $state<Member[]>([]);
   let filter = $state('');
   let editingId = $state<string | null>(null);
@@ -31,14 +30,7 @@
     }, 2500);
   }
 
-  onMount(() => {
-    return onAuthChange((s) => {
-      auth = s;
-      if (s.user && s.isAdmin && members.length === 0) {
-        getAllMembers().then(m => members = m).catch(console.error);
-      }
-    });
-  });
+
 
   $effect(() => {
     if (auth.user && auth.isAdmin && members.length === 0) {

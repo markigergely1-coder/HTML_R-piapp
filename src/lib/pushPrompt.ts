@@ -12,7 +12,8 @@
  * Bárhol az appban megjelenik (overlay, nem oldal-szintű).
  */
 
-import { onAuthChange } from './auth';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from './firebase';
 import { isPushSupported, subscribeToPush, getMySubscriptions, currentPermission } from './notifications';
 import { getMemberByEmail } from './firestore';
 
@@ -52,8 +53,8 @@ export function setupAutoPushPrompt(): void {
   if (currentPermission() !== 'default') return; // 'granted' v 'denied' — már döntött
 
   let dispatched = false;
-  onAuthChange(async (state) => {
-    if (state.loading || !state.user || dispatched) return;
+  onAuthStateChanged(auth, async (user) => {
+    if (!user || dispatched) return;
     dispatched = true;
 
     // Várunk pár másodpercet, hogy ne ugorjon fel azonnal a betöltés alatt
@@ -61,7 +62,7 @@ export function setupAutoPushPrompt(): void {
 
     try {
       if (!(await isPushSupported())) return;
-      const email = state.user!.email ?? '';
+      const email = user.email ?? '';
       if (!email) return;
       const member = await getMemberByEmail(email);
       if (!member) return;

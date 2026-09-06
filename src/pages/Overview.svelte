@@ -15,7 +15,7 @@
     type CancelledSession,
     type Member,
   } from '../lib/firestore';
-  import { getAuthState } from '../lib/auth';
+  import { authState } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import Header from '../components/Header.svelte';
 
@@ -39,8 +39,7 @@
   let isPast = $derived(isDateInPast(selected));
   let isReady = $derived(count >= 8);
 
-  // Auth & Load
-  let authState = $state(getAuthState());
+
 
   onMount(() => {
     // 1) Cancelled sessions

@@ -33,22 +33,24 @@ export interface AuthState {
   loading: boolean;
 }
 
-let currentState: AuthState = { user: null, isAdmin: false, loading: true };
-const listeners = new Set<(state: AuthState) => void>();
+export const authState = $state<AuthState>({
+  user: null,
+  isAdmin: false,
+  loading: true,
+});
 
 onAuthStateChanged(auth, (user) => {
   const email = user?.email?.toLowerCase() ?? '';
-  const wasLoggedOut = !currentState.user && !currentState.loading;
-  currentState = {
-    user,
-    isAdmin: !!user && ADMIN_EMAILS.includes(email),
-    loading: false,
-  };
+  const wasLoggedOut = !authState.user && !authState.loading;
+  
+  authState.user = user;
+  authState.isAdmin = !!user && ADMIN_EMAILS.includes(email);
+  authState.loading = false;
+  
   if (user && wasLoggedOut) {
     void logEvent('info', 'User signed in', { email: user.email });
     void ensureMemberExists(user.email ?? '', user.displayName ?? '');
   }
-  for (const l of listeners) l(currentState);
 });
 
 /**
@@ -75,17 +77,6 @@ async function ensureMemberExists(email: string, displayName: string): Promise<v
 getRedirectResult(auth).catch((err) => {
   console.warn('[auth] getRedirectResult error:', err);
 });
-
-export function getAuthState(): AuthState {
-  return currentState;
-}
-
-export function onAuthChange(cb: (state: AuthState) => void): () => void {
-  listeners.add(cb);
-  // azonnal hívjuk a callback-ot a jelenlegi állapottal
-  cb(currentState);
-  return () => listeners.delete(cb);
-}
 
 /**
  * Google bejelentkezés — popup-tal (modern UX), redirect fallback-kel.

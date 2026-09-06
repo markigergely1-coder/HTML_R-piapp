@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
-  import { getAuthState, onAuthChange, signIn } from '../lib/auth';
+  import { authState, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import { formatDateHuLong, todayInHungary } from '../lib/dates';
   import {
@@ -15,7 +15,6 @@
   } from '../lib/firestore';
 
   // State
-  let authState = $state(getAuthState());
   let loading = $state(true);
   
   let cancelled = $state<CancelledSessionWithId[]>([]);
@@ -32,14 +31,9 @@
   let isTuesday = $derived(checkIsTuesday(newDate));
 
   onMount(() => {
-    const unsub = onAuthChange((s) => {
-      authState = s;
-    });
-
     initData();
 
     return () => {
-      unsub();
       if (toastTimer) clearTimeout(toastTimer);
     };
   });

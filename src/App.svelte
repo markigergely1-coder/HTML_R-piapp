@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { onAuthChange, getAuthState } from './lib/auth';
+  import { authState } from './lib/auth.svelte';
   import Overview from './pages/Overview.svelte';
   import Members from './pages/Members.svelte';
   import Profile from './pages/Profile.svelte';
@@ -15,7 +15,6 @@
   import Diagnostics from './pages/Diagnostics.svelte';
   
   let hash = $state(window.location.hash || '#/');
-  let authState = $state(getAuthState());
 
   const OVERVIEW_KEEP_EMAILS = new Set([
     'domokos.csenge2000@gmail.com',
@@ -28,33 +27,28 @@
       let raw = window.location.hash || '#/';
       const qIdx = raw.indexOf('?');
       hash = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
-      
-      if (!initialRedirectDone && !authState.loading) {
-        initialRedirectDone = true;
-        if (
-          /^#?\/?$/.test(hash) &&
-          authState.user &&
-          !authState.isAdmin &&
-          !OVERVIEW_KEEP_EMAILS.has(authState.user.email?.toLowerCase() ?? '')
-        ) {
-          window.location.hash = '#/me';
-          return;
-        }
-      }
     };
     
     window.addEventListener('hashchange', handleHashChange);
     handleHashChange();
     
-    const unsub = onAuthChange((state) => {
-      authState = state;
-      handleHashChange();
-    });
-    
     return () => {
       window.removeEventListener('hashchange', handleHashChange);
-      unsub();
     };
+  });
+
+  $effect(() => {
+    if (!initialRedirectDone && !authState.loading) {
+      initialRedirectDone = true;
+      if (
+        /^#?\/?$/.test(hash) &&
+        authState.user &&
+        !authState.isAdmin &&
+        !OVERVIEW_KEEP_EMAILS.has(authState.user.email?.toLowerCase() ?? '')
+      ) {
+        window.location.hash = '#/me';
+      }
+    }
   });
 </script>
 

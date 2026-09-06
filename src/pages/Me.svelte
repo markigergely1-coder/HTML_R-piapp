@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
-  import { getAuthState, signIn } from '../lib/auth';
+  import { authState, signIn } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import {
     pastTuesdaysForDisplay,
@@ -38,7 +38,7 @@
     type PushSubscription,
   } from '../lib/notifications';
 
-  let authState = $state(getAuthState());
+
 
   let member = $state<Member | null>(null);
   let myAttendance = $state<Set<string>>(new Set());
@@ -134,7 +134,6 @@
   async function handleSignIn() {
     try {
       await signIn();
-      authState = getAuthState();
       if (authState.user?.email) {
         loading = true;
         await loadMemberData(authState.user.email);

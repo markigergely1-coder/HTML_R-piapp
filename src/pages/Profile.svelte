@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
   import { getAllMembers, getAttendanceForPlayer, getSettlementsForPlayer, type RawAttendance, type PlayerSettlementRow } from '../lib/firestore';
-  import { getAuthState } from '../lib/auth';
+  import { authState } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import { estimateCost, formatHuf } from '../lib/cost';
   import { formatDateHuLong } from '../lib/dates';
@@ -46,7 +46,7 @@
   let initials = $derived(getInitials(selectedName));
 
   onMount(async () => {
-    isAdmin = getAuthState().isAdmin;
+    isAdmin = authState.isAdmin;
     const members = await getAllMembers();
     playerNames = [...new Set(members.map(m => m.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
 

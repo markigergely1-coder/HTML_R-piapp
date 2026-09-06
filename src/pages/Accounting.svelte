@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import Header from '../components/Header.svelte';
-  import { getAuthState, onAuthChange, signIn } from '../lib/auth';
+  import { authState, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import {
     getAllSettlements,
@@ -39,7 +39,6 @@
   }
 
   // State
-  let authState = $state(getAuthState());
   let loading = $state(true);
   
   let settlements = $state<Settlement[]>([]);
@@ -109,14 +108,10 @@
   }
 
   onMount(() => {
-    const unsub = onAuthChange((s) => {
-      authState = s;
-    });
 
     initData();
 
     return () => {
-      unsub();
       if (toastTimer) clearTimeout(toastTimer);
     };
   });

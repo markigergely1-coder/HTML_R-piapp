@@ -1,12 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
-  import { getAuthState, onAuthChange, signIn } from '../lib/auth';
+  import { authState, signIn } from '../lib/auth.svelte';
   import { getAppLogs, pingFirestore, getAllMembers, getMemberByEmail, type AppLog, type Member } from '../lib/firestore';
   import { sendTestPush, type TestPushResult } from '../lib/notifications';
 
   // State
-  let authState = $state(getAuthState());
   let loading = $state(true);
 
   let logs = $state<AppLog[]>([]);
@@ -30,15 +29,7 @@
   );
 
   onMount(() => {
-    const unsub = onAuthChange((s) => {
-      authState = s;
-    });
-
     initData();
-
-    return () => {
-      unsub();
-    };
   });
 
   async function initData() {

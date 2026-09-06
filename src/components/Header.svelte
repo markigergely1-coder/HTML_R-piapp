@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { getAuthState, signIn, signOut } from '../lib/auth';
+  import { authState, signIn, signOut } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import { getCurrentTheme, toggleTheme } from '../lib/theme';
-  import { onAuthChange } from '../lib/auth';
   import { onMount } from 'svelte';
 
   export type PageKey =
@@ -58,17 +57,10 @@
 
   let { currentPage = 'overview' }: { currentPage?: PageKey } = $props();
 
-  let auth = $state(getAuthState());
   let isDark = $state(getCurrentTheme() === 'dark');
 
-  onMount(() => {
-    return onAuthChange((s) => {
-      auth = s;
-    });
-  });
-
-  const isLoggedIn = $derived(!!auth.user);
-  const isAdmin = $derived(auth.isAdmin);
+  const isLoggedIn = $derived(!!authState.user);
+  const isAdmin = $derived(authState.isAdmin);
 
   const visibleTabs = $derived(TABS.filter((t) => {
     if (t.visibility === 'always') return true;
@@ -140,9 +132,9 @@
         {/if}
       </button>
 
-      {#if auth.loading}
+      {#if authState.loading}
         <div class="w-8 h-8 rounded-full animate-pulse" style="background:var(--line)"></div>
-      {:else if !auth.user}
+      {:else if !authState.user}
         <button onclick={handleSignIn}
           class="px-3 py-1.5 rounded-lg text-white text-[12px] font-semibold transition-colors"
           style="background:var(--accent)">
@@ -150,12 +142,12 @@
         </button>
       {:else}
         <div class="flex items-center gap-2 relative">
-          <a href="#/me" class="relative no-underline" title="Saját — {auth.user.displayName || auth.user.email || '?'}" aria-label="Saját oldal">
+          <a href="#/me" class="relative no-underline" title="Saját — {authState.user.displayName || authState.user.email || '?'}" aria-label="Saját oldal">
             <div class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-semibold transition-transform hover:scale-105"
                  style="background:color-mix(in oklab, var(--accent) 16%, transparent); color:var(--accent-ink)">
-              {getInitials(auth.user.displayName || auth.user.email || '?')}
+              {getInitials(authState.user.displayName || authState.user.email || '?')}
             </div>
-            {#if auth.isAdmin}
+            {#if authState.isAdmin}
               <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500" style="border:2px solid var(--bg-card)" title="Admin"></span>
             {/if}
           </a>
