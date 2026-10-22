@@ -12,6 +12,7 @@
   import {
     addAttendanceBatch,
     getAllAttendanceRecords,
+    getAllMembers,
     type RawAttendance,
     type NewAttendanceRow,
   } from '../lib/firestore';
@@ -31,6 +32,9 @@
   let dateMenuOpen = $state(false);
   let toast = $state<{ kind: 'success' | 'error'; msg: string } | null>(null);
   let saving = $state(false);
+
+  // List of names: starts with MAIN_NAME_LIST, merged with Firestore members
+  let nameList = $state<string[]>([...MAIN_NAME_LIST]);
 
   // Map state for entries
   const initialEntries: Record<string, AdminEntry> = {};
@@ -52,6 +56,35 @@
 
   // Setup
   onMount(() => {
+    // Tagok aszinkron betöltése Firestore-ból és összefésülése a névlistával (duplikációk nélkül)
+    getAllMembers().then((members) => {
+      const existingLower = new Set(nameList.map((n) => n.toLowerCase().trim()));
+      const toAdd: string[] = [];
+      for (const m of members) {
+        const rawName = m.name?.trim();
+        if (!rawName) continue;
+        const lower = rawName.toLowerCase();
+        // Duplikációk és teszt aliasok szűrése
+        if (lower === 'gergely' && existingLower.has('gergely márki')) continue;
+        if (lower === 'flóra takács' && existingLower.has('flóra')) continue;
+        if (lower === 'flóra' && existingLower.has('flóra takács')) continue;
+        if (!existingLower.has(lower)) {
+          existingLower.add(lower);
+          toAdd.push(rawName);
+        }
+      }
+      if (toAdd.length > 0) {
+        for (const n of toAdd) {
+          if (!entries[n]) {
+            entries[n] = { present: false, guestCount: 0, guestNames: [] };
+          }
+        }
+        nameList = [...nameList, ...toAdd].sort((a, b) => a.localeCompare(b, 'hu'));
+      }
+    }).catch(() => {
+      // offline vagy hiba esetén marad a hardcodolt MAIN_NAME_LIST
+    });
+
     // Handle outside click for datepicker
     const handleOutsideClick = (e: MouseEvent) => {
       if (dateMenuOpen && !(e.target as Element).closest('#admin-datepicker')) {
@@ -91,7 +124,10 @@
 
   // Actions
   function togglePresent(name: string, checked: boolean) {
-    const e = entries[name]!;
+    if (!entries[name]) {
+      entries[name] = { present: false, guestCount: 0, guestNames: [] };
+    }
+    const e = entries[name];
     e.present = checked;
     if (!checked) {
       e.guestCount = 0;
@@ -100,7 +136,10 @@
   }
 
   function applyGuestCount(name: string, next: number) {
-    const e = entries[name]!;
+    if (!entries[name]) {
+      entries[name] = { present: false, guestCount: 0, guestNames: [] };
+    }
+    const e = entries[name];
     if (!e.present && next > e.guestCount) {
       e.present = true;
     }
@@ -113,7 +152,10 @@
   }
 
   function handleGuestNameChange(name: string, idx: number, val: string, isCustom: boolean) {
-    const e = entries[name]!;
+    if (!entries[name]) {
+      entries[name] = { present: false, guestCount: 0, guestNames: [] };
+    }
+    const e = entries[name];
     if (isCustom) {
       e.guestNames[idx] = val;
     } else {
@@ -126,9 +168,9 @@
     saving = true;
     try {
       const rows: NewAttendanceRow[] = [];
-      for (const name of MAIN_NAME_LIST) {
-        const e = entries[name]!;
-        if (!e.present) continue;
+      for (const name of nameList) {
+        const e = entries[name];
+        if (!e || !e.present) continue;
         rows.push({ name, status: 'Yes', event_date: selectedDate, mode: 'valós' });
         for (let i = 0; i < e.guestCount; i++) {
           const gName = (e.guestNames[i] ?? '').trim();
@@ -303,8 +345,8 @@
             <span class="eyebrow">Plusz ember</span>
           </div>
           <ul>
-            {#each MAIN_NAME_LIST as name}
-              {@const entry = entries[name]!}
+            {#each nameList as name}
+              {@const entry = entries[name] ?? { present: false, guestCount: 0, guestNames: [] }}
               {@const hue = avatarHue(name)}
               {@const initials = nameInitials(name)}
               <li class="flex items-center gap-3 px-4 py-2.5" style="border-top:1px solid var(--line)">
@@ -345,7 +387,7 @@
 
       {:else if step === 2}
         <!-- Step 2: Vendégek nevei -->
-        {@const hostsWithGuests = MAIN_NAME_LIST.filter(n => { const e = entries[n]!; return e.present && e.guestCount > 0; })}
+        {@const hostsWithGuests = nameList.filter(n => { const e = entries[n]; return e && e.present && e.guestCount > 0; })}
         
         {#if hostsWithGuests.length === 0}
           <div class="card-soft p-6 text-center fade-up" style="border-radius:22px">
@@ -417,7 +459,7 @@
 
       {:else if step === 3}
         <!-- Step 3: Mentés -->
-        {@const presentList = MAIN_NAME_LIST.filter((n) => entries[n]!.present)}
+        {@const presentList = nameList.filter((n) => entries[n]?.present)}
         <div class="card p-4 fade-up">
           <p class="eyebrow text-[10px] mb-1">Dátum</p>
           <p class="text-[16px] font-semibold text-fg-1">{formatDateHuLong(selectedDate)}</p>
