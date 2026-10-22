@@ -1,14 +1,12 @@
 /**
  * PDF generálás a havi elszámoláshoz (Python `generate_pdf_bytes` port).
  *
- * jsPDF + jspdf-autotable kombinációval. A jsPDF beépített Helvetica
+ * jsPDF + jspdf-autotable kombinációval (dinamikusan betöltve). A jsPDF beépített Helvetica
  * font-ja nem támogatja teljes körűen a magyar ékezeteket — ezért
  * minden szöveget a "safeText" függvény először latin-1 kompatibilis
  * helyettesítésre konvertál (ahogy a Python fallback verzió is).
  */
 
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import type { SettlementPersonRow } from './firestore';
 import { formatHuf } from './cost';
 
@@ -25,12 +23,16 @@ function safeText(s: string): string {
     .replace(/Ű/g, 'Ü');
 }
 
-export function generateSettlementPdf(input: {
+export async function generateSettlementPdf(input: {
   year: number;
   monthName: string;
   perPerson: SettlementPersonRow[];
   bankFeeApplied?: boolean;
-}): Blob {
+}): Promise<Blob> {
+  const { default: jsPDF } = await import('jspdf');
+  const autoTableModule = await import('jspdf-autotable');
+  const autoTable = (autoTableModule as any).default || autoTableModule;
+
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
   // Cím

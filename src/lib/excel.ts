@@ -1,12 +1,11 @@
 /**
  * Excel generálás a havi elszámoláshoz.
  *
- * SheetJS (xlsx) könyvtárat használ. Két sheet-et hoz létre:
+ * SheetJS (xlsx) könyvtárat használ dinamikus importtal. Két sheet-et hoz létre:
  *  1. „Összesítő" — személyenkénti összegzés (Név, Részvétel, Fizetendő)
  *  2. „Bontás" — alkalomkénti bontás (Dátum, Költség/alkalom, Létszám, Költség/fő)
  */
 
-import * as XLSX from 'xlsx';
 import type { SettlementPersonRow, SettlementBreakdownRow } from './firestore';
 
 export interface ExcelSettlementInput {
@@ -20,7 +19,8 @@ export interface ExcelSettlementInput {
 /**
  * Generálja az Excel workbook-ot Blob formában (.xlsx).
  */
-export function generateSettlementExcel(input: ExcelSettlementInput): Blob {
+export async function generateSettlementExcel(input: ExcelSettlementInput): Promise<Blob> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
   // --- Sheet 1: Összesítő (személy × összeg) ---

@@ -47,12 +47,22 @@
 
   onMount(async () => {
     isAdmin = authState.isAdmin;
-    const members = await getAllMembers();
-    playerNames = [...new Set(members.map(m => m.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
+    try {
+      const members = authState.user ? await getAllMembers() : [];
+      playerNames = [...new Set(members.map(m => m.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
+    } catch {
+      playerNames = [];
+    }
 
-    if (playerNames.length > 0) {
-      const queryName = readHashQuery().get('name');
-      selectedName = queryName && playerNames.includes(queryName) ? queryName : playerNames[0];
+    const queryName = readHashQuery().get('name');
+    if (queryName) {
+      if (!playerNames.includes(queryName)) {
+        playerNames = [queryName, ...playerNames];
+      }
+      selectedName = queryName;
+      await loadPlayerData(selectedName);
+    } else if (playerNames.length > 0) {
+      selectedName = playerNames[0];
       await loadPlayerData(selectedName);
     }
     initialLoaded = true;

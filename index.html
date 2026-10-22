@@ -6,7 +6,7 @@
 
     <!-- Theme color: az iOS/Android status bar + asztali PWA címsor színe -->
     <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#059669" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#064e3b" media="(prefers-color-scheme: dark)" />
 
     <!-- Apple PWA: full-screen, status bar színe -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,6 +20,40 @@
     <link rel="mask-icon" href="/app-icon.svg" color="#059669" />
 
     <title>Röpi App</title>
+
+    <style>
+      :root {
+        --splash-bg: #f4f1ec;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --splash-bg: #141210;
+        }
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--splash-bg);
+      }
+      #app:empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100dvh;
+      }
+      #app:empty::before {
+        content: '';
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgba(5, 150, 105, 0.2);
+        border-top-color: #059669;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

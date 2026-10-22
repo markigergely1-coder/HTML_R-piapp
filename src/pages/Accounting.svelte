@@ -268,7 +268,7 @@
     try {
       const monthName = 'monthName' in effectiveCalc ? effectiveCalc.monthName : '';
       const { generateSettlementPdf, downloadPdf } = await import('../lib/pdf');
-      const blob = generateSettlementPdf({
+      const blob = await generateSettlementPdf({
         year: effectiveCalc.year,
         monthName,
         perPerson: effectiveCalc.perPerson,
@@ -292,7 +292,7 @@
       const monthName = 'monthName' in effectiveCalc ? effectiveCalc.monthName : '';
       const breakdown = 'breakdown' in effectiveCalc ? effectiveCalc.breakdown : undefined;
       const { generateSettlementExcel, downloadExcel } = await import('../lib/excel');
-      const blob = generateSettlementExcel({
+      const blob = await generateSettlementExcel({
         year: effectiveCalc.year,
         monthName,
         perPerson: effectiveCalc.perPerson,
@@ -326,7 +326,7 @@
       if (emailAdminToggle) {
         const { generateSettlementPdf } = await import('../lib/pdf');
         const { blobToBase64 } = await import('../lib/email');
-        const blob = generateSettlementPdf({
+        const blob = await generateSettlementPdf({
           year: effectiveCalc.year,
           monthName,
           perPerson: effectiveCalc.perPerson,
