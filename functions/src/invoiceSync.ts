@@ -4,6 +4,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { PDFParse } from 'pdf-parse';
+import { extractInvoiceAmount, invoiceTargetMonth, normalizeEmailDate } from './invoiceParsing';
 
 const GMAIL_USER = defineSecret('GMAIL_USER');
 const GMAIL_PASS = defineSecret('GMAIL_PASS');
@@ -65,18 +66,10 @@ export const syncInvoicesFromEmail = onSchedule(
         for await (const msg of messages) {
           if (!msg.envelope) continue;
           // imapflow 2: a dátum lehet Date vagy string (ha a fejléc nem értelmezhető)
-          const parsedDate = msg.envelope.date ? new Date(msg.envelope.date) : null;
-          const emailDate = parsedDate && !isNaN(parsedDate.getTime()) ? parsedDate : new Date();
-          
-          // Kiszámoljuk a cél hónapot ugyanazzal a logikával
-          let targetMonth = emailDate.getMonth(); // 0-indexed -> ez lesz az előző hónap 1-indexed formája!
-          let targetYear = emailDate.getFullYear();
-          if (targetMonth === 0) {
-            targetMonth = 12;
-            targetYear -= 1;
-          }
+          const emailDate = normalizeEmailDate(msg.envelope.date);
 
-          const monthKey = `${targetYear}-${targetMonth}`;
+          // A számla a levél előtti hónapra vonatkozik
+          const { year: targetYear, month: targetMonth, key: monthKey } = invoiceTargetMonth(emailDate);
 
           // Ellenőrizzük, hogy ez a hónap már benne van-e az adatbázisban
           if (existingMonths.has(monthKey)) {
@@ -106,25 +99,7 @@ export const syncInvoicesFromEmail = onSchedule(
                 await parser.destroy();
               }
 
-              const regex = /(Végösszeg|Fizetendő|Összesen)\s*:?\s*([\d\s\.]+)\s*(Ft|HUF)/i;
-              const match = regex.exec(text);
-              
-              let amount: number | null = null;
-              if (match) {
-                const amountStr = match[2].replace(/[\s\xa0\.]/g, '');
-                amount = parseInt(amountStr, 10);
-              } else {
-                const altRegex = /(?<!\d)([\d\s\.]+)\s*(Ft|HUF)/ig;
-                let altMatch;
-                let lastAltMatch = null;
-                while ((altMatch = altRegex.exec(text)) !== null) {
-                  lastAltMatch = altMatch;
-                }
-                if (lastAltMatch) {
-                  const amountStr = lastAltMatch[1].replace(/[\s\xa0\.]/g, '');
-                  amount = parseInt(amountStr, 10);
-                }
-              }
+              const amount = extractInvoiceAmount(text);
 
               if (amount) {
                 const invDateStr = emailDate.toISOString().split('T')[0];

@@ -4,6 +4,12 @@
   import { authState, signIn } from '../lib/auth.svelte';
   import { getAppLogs, pingFirestore, getAllMembers, getMemberByEmail, type AppLog, type Member } from '../lib/firestore';
   import { sendTestPush, type TestPushResult } from '../lib/notifications';
+  import SelfTestPanel from '../components/SelfTestPanel.svelte';
+
+  // Fül: Áttekintés / Tesztek (mélylink: #/diagnostics?tab=tests)
+  let tab = $state<'overview' | 'tests'>(
+    new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab') === 'tests' ? 'tests' : 'overview',
+  );
 
   // State
   let loading = $state(true);
@@ -168,6 +174,21 @@
         </div>
       </div>
     {:else}
+      <!-- Fülek -->
+      <div class="px-5 pt-4 lg:px-6 flex gap-1.5" role="tablist">
+        {#each [{ v: 'overview', label: 'Áttekintés' }, { v: 'tests', label: '🧪 Tesztek' }] as t}
+          {@const active = tab === t.v}
+          <button type="button" role="tab" aria-selected={active} onclick={() => (tab = t.v as typeof tab)}
+            class="px-4 py-2 rounded-full text-[13px] font-semibold transition-colors"
+            style="background:{active ? 'var(--accent)' : 'var(--bg-elev)'};color:{active ? '#fff' : 'var(--fg-2)'};border:1px solid {active ? 'var(--accent)' : 'var(--line)'}">
+            {t.label}
+          </button>
+        {/each}
+      </div>
+
+      {#if tab === 'tests'}
+        <SelfTestPanel />
+      {:else}
       <!-- Main Content -->
       <div class="lg:grid lg:grid-cols-[340px_1fr] lg:gap-6 lg:p-6 lg:pt-5 lg:items-start">
         <aside class="lg:sticky lg:top-[110px] space-y-3 px-5 pt-5 lg:px-0 lg:pt-0">
@@ -346,6 +367,7 @@
           </div>
         </section>
       </div>
+      {/if}
     {/if}
   </main>
 </div>

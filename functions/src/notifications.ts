@@ -15,23 +15,18 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import {
+  type MemberNotificationPrefs,
+  type EventKey,
+  FULL_TEAM_SIZE,
+  getHungaryTimeHHmm,
+  todayInHungary,
+  pushDecision,
+  isStaleTokenError,
+  countUniqueNames,
+} from './pushLogic';
 
-// ─── Típusok (a frontend `firestore.ts`-szel egyezően) ───
-
-interface MemberNotificationPrefs {
-  enabled: boolean;
-  events: {
-    tuesdayReminder: boolean;
-    cancellation: boolean;
-    fullTeam: boolean;
-    newRegistration: boolean;
-    payment: boolean;
-  };
-  reminderTime: string;
-  quietHours: { enabled: boolean; from: string; to: string };
-}
-
-type EventKey = keyof MemberNotificationPrefs['events'];
+// ─── Típusok ───
 
 interface PushPayload {
   title: string;
@@ -40,41 +35,6 @@ interface PushPayload {
   actions?: { action: string; title: string }[];
   tag?: string;
   url?: string;                // egyedi target URL (alapból /me)
-}
-
-// ─── Időkezelés (Magyarország) ───
-
-function getHungaryTimeHHmm(): string {
-  const fmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Budapest',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-  return fmt.format(new Date()); // "HH:mm"
-}
-
-function todayInHungary(): string {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Budapest',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return fmt.format(new Date()); // "YYYY-MM-DD"
-}
-
-/** A jelenlegi idő benne van-e a csendes órák intervallumban?
- *  Kezeli az éjszakai átívelést (pl. 22:00–07:00). */
-function isInQuietHours(prefs: MemberNotificationPrefs, currentHHmm: string): boolean {
-  if (!prefs.quietHours.enabled) return false;
-  const { from, to } = prefs.quietHours;
-  // Ha from < to: normál ablak (pl. 13:00-15:00)
-  // Ha from > to: éjszakai átívelés (pl. 22:00-07:00)
-  if (from <= to) {
-    return currentHHmm >= from && currentHHmm < to;
-  }
-  return currentHHmm >= from || currentHHmm < to;
 }
 
 // ─── Push küldő helper ───
@@ -100,14 +60,14 @@ async function sendPushToMember(
   }
   const data = memberSnap.data() ?? {};
   const prefs: MemberNotificationPrefs | undefined = data.prefs?.notifications;
-  if (!prefs) return { sent: 0, failed: 0 }; // még nem állított be semmit
-  if (!prefs.enabled) return { sent: 0, failed: 0 };
-  if (!prefs.events[eventKey]) return { sent: 0, failed: 0 };
 
-  // 2. Csendes órák
+  // 2. Prefs + csendes órák
   const currentTime = getHungaryTimeHHmm();
-  if (isInQuietHours(prefs, currentTime)) {
-    console.log(`[sendPushToMember] Skipping ${memberId} (quiet hours @ ${currentTime})`);
+  const decision = pushDecision(prefs, eventKey, currentTime);
+  if (!decision.send) {
+    if (decision.reason === 'quiet-hours') {
+      console.log(`[sendPushToMember] Skipping ${memberId} (quiet hours @ ${currentTime})`);
+    }
     return { sent: 0, failed: 0 };
   }
 
@@ -152,11 +112,7 @@ async function sendPushToMember(
       failed++;
       const code = (err as { code?: string })?.code ?? '';
       // FCM error codes: messaging/registration-token-not-registered, messaging/invalid-argument
-      if (
-        code === 'messaging/registration-token-not-registered' ||
-        code === 'messaging/invalid-registration-token' ||
-        code === 'messaging/invalid-argument'
-      ) {
+      if (isStaleTokenError(code)) {
         staleRefs.push(subDoc.ref);
       } else {
         console.warn(`[sendPushToMember] Send error for ${memberId}/${token.slice(0, 8)}:`, code, err);
@@ -230,11 +186,7 @@ export async function sendRawPushToMember(
       failed++;
       const code = (err as { code?: string })?.code ?? '';
       devices.push({ device, ok: false, reason: code || 'error' });
-      if (
-        code === 'messaging/registration-token-not-registered' ||
-        code === 'messaging/invalid-registration-token' ||
-        code === 'messaging/invalid-argument'
-      ) {
+      if (isStaleTokenError(code)) {
         staleRefs.push(subDoc.ref);
       }
     }
@@ -375,14 +327,8 @@ export const onAttendanceFullTeam = onDocumentCreated(
       .where('status', '==', 'Yes')
       .get();
     // Egyedi nevek számolása (duplikátum védelem)
-    const uniqueNames = new Set<string>();
-    yesSnap.forEach((d) => {
-      const name = (d.data().name ?? '').toString().trim();
-      if (name) uniqueNames.add(name);
-    });
-
-    const FULL = 8;
-    if (uniqueNames.size !== FULL) return; // csak a pontos átlépés pillanatában küldünk
+    const uniqueCount = countUniqueNames(yesSnap.docs.map((d) => d.data().name));
+    if (uniqueCount !== FULL_TEAM_SIZE) return; // csak a pontos átlépés pillanatában küldünk
 
     await broadcastToAllMembers({
       title: 'Megvan a csapat! 🎉',
