@@ -30,6 +30,7 @@
   let editMode = $state(false);
   let pendingDelete = $state<{ name: string; date: string } | null>(null);
   let deleting = $state(false);
+  let deleteError = $state<string | null>(null);
 
   // Derived state
   let selectedIsCancelled = $derived(cancelled.has(selected));
@@ -128,17 +129,29 @@
     if (!pendingDelete || deleting) return;
     const { name, date } = pendingDelete;
     deleting = true;
+    deleteError = null;
     try {
-      await deleteAttendanceForPlayerOnDate(name, date);
+      const removed = await deleteAttendanceForPlayerOnDate(name, date);
       const fresh = await getAttendeesByDates([date]);
       attendeesByDate.set(date, fresh.get(date) ?? []);
       attendeesByDate = new Map(attendeesByDate);
+      if (removed === 0 && (fresh.get(date) ?? []).includes(name)) {
+        deleteError = 'Nem található törölhető rekord ehhez a névhez. Próbáld újratölteni az oldalt.';
+        return;
+      }
+      pendingDelete = null;
     } catch (err) {
       console.warn('[overview] Delete failed:', err);
+      deleteError = `A törlés nem sikerült: ${(err as { code?: string })?.code ?? String(err)}`;
     } finally {
       deleting = false;
-      pendingDelete = null;
     }
+  }
+
+  function closeDeleteDialog() {
+    if (deleting) return;
+    pendingDelete = null;
+    deleteError = null;
   }
 
   // Snippets helper variables
@@ -438,7 +451,7 @@
   {#if pendingDelete}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div id="delete-confirm-overlay" onclick={(e) => { if (e.target === e.currentTarget && !deleting) pendingDelete = null; }}
+    <div id="delete-confirm-overlay" onclick={(e) => { if (e.target === e.currentTarget) closeDeleteDialog(); }}
       class="fixed inset-0 z-50 flex items-center justify-center px-5 fade-up"
       style="background:rgba(15,12,10,0.45);backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);animation-duration:160ms">
       <div role="dialog" aria-modal="true" class="card relative overflow-hidden noise"
@@ -456,13 +469,17 @@
             Biztosan törlöd <span class="font-semibold text-fg-1">{pendingDelete.name}</span> jelenlétét erről az alkalomról:
           </p>
           <p class="text-[13px] text-fg-1 font-semibold text-center mb-5 font-mono-tnum">{formatDateHuLong(pendingDelete.date)}</p>
+          {#if deleteError}
+            <p role="alert" class="text-[12px] text-center mb-4 px-3 py-2 rounded-xl"
+              style="color:var(--danger);background:color-mix(in oklab,var(--danger) 10%,transparent)">{deleteError}</p>
+          {/if}
           <div class="flex flex-col gap-2">
             <button onclick={confirmDelete} type="button" disabled={deleting}
               class="w-full px-4 py-2.5 rounded-full text-white text-[14px] font-semibold transition-colors {deleting ? 'opacity-60 cursor-not-allowed' : ''}"
               style="background:var(--danger)">
               {deleting ? 'Törlés…' : 'Igen, törlés'}
             </button>
-            <button onclick={() => pendingDelete = null} type="button" disabled={deleting}
+            <button onclick={closeDeleteDialog} type="button" disabled={deleting}
               class="w-full px-4 py-2.5 rounded-full text-[14px] font-semibold transition-colors"
               style="background:var(--bg-elev);color:var(--fg-1);border:1px solid var(--line-strong)">
               Mégse

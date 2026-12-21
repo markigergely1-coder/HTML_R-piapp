@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
   import { authState as auth, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
@@ -33,7 +32,7 @@
 
 
   $effect(() => {
-    if (auth.user && auth.isAdmin && members.length === 0) {
+    if (auth.user && auth.isEditor && members.length === 0) {
       getAllMembers().then(m => members = m).catch(console.error);
     }
   });
@@ -184,7 +183,7 @@
           </div>
         </div>
       </div>
-    {:else if !auth.isAdmin}
+    {:else if !auth.isEditor}
       <div class="px-5 pt-5 pb-12 fade-up">
         <div class="card-soft p-6 lg:p-8 text-center" style="border-radius:24px">
           <div class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center mb-4"
@@ -193,7 +192,7 @@
           </div>
           <p class="text-[17px] font-semibold text-fg-1 mb-1">Nincs admin jogosultság</p>
           <p class="text-[13px] text-fg-3 max-w-[300px] mx-auto">
-            A <span class="font-mono-tnum text-fg-1">{auth.user.email}</span> nem szerepel az admin email-ek között.
+            A <span class="font-mono-tnum text-fg-1">{auth.user.email}</span> nem szerepel az admin / szerkesztő email-ek között.
           </p>
         </div>
       </div>

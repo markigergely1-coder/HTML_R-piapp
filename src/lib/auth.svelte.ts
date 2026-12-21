@@ -27,15 +27,27 @@ export const ADMIN_EMAILS = [
   'annemaryaf@gmail.com',
 ];
 
+/**
+ * Szerkesztő email-ek — korlátozott jog: tagok kezelése (Tagok oldal),
+ * Adatbázis és Statisztikák megtekintése. Pénzügyi és beállítás oldalak NEM.
+ * Szinkronban a firestore.rules `isEditor()` listájával!
+ */
+export const EDITOR_EMAILS = [
+  'domokos.csenge2000@gmail.com',
+];
+
 export interface AuthState {
   user: User | null;
   isAdmin: boolean;
+  /** Admin VAGY szerkesztő — tagkezelés és alkalmak szerkesztése. */
+  isEditor: boolean;
   loading: boolean;
 }
 
 export const authState = $state<AuthState>({
   user: null,
   isAdmin: false,
+  isEditor: false,
   loading: true,
 });
 
@@ -45,6 +57,7 @@ onAuthStateChanged(auth, (user) => {
   
   authState.user = user;
   authState.isAdmin = !!user && ADMIN_EMAILS.includes(email);
+  authState.isEditor = authState.isAdmin || (!!user && EDITOR_EMAILS.includes(email));
   authState.loading = false;
   
   if (user && wasLoggedOut) {

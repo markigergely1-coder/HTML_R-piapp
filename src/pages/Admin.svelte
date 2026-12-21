@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
   import { MAIN_NAME_LIST } from '../lib/config';
   import {
@@ -10,7 +10,7 @@
     todayInHungary,
   } from '../lib/dates';
   import {
-    addAttendanceBatch,
+    registerAttendees,
     getAllAttendanceRecords,
     getAllMembers,
     type RawAttendance,
@@ -179,8 +179,11 @@
           }
         }
       }
-      const saved = await addAttendanceBatch(rows);
-      showToast('success', `✓ ${saved} rekord mentve`);
+      const res = await registerAttendees(rows);
+      const parts = [`✓ ${res.added} új jelenlét mentve`];
+      if (res.alreadyPresent > 0) parts.push(`${res.alreadyPresent} már szerepelt`);
+      if (res.clearedDeclines > 0) parts.push(`${res.clearedDeclines} korábbi lemondás törölve`);
+      showToast('success', parts.join(' · '));
       
       // Reset
       step = 1;

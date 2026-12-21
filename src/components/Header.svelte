@@ -2,7 +2,6 @@
   import { authState, signIn, signOut } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import { getCurrentTheme, toggleTheme } from '../lib/theme';
-  import { onMount } from 'svelte';
 
   export type PageKey =
     | 'overview'
@@ -22,7 +21,7 @@
     key: PageKey;
     label: string;
     href: string;
-    visibility: 'always' | 'authed' | 'admin' | 'transient';
+    visibility: 'always' | 'authed' | 'editor' | 'admin' | 'transient';
   }
 
   const TABS: TabDef[] = [
@@ -30,10 +29,10 @@
     { key: 'overview',    label: 'Alkalmak',    href: '#/',            visibility: 'always' },
     { key: 'admin',       label: 'Regisztráció', href: '#/admin',       visibility: 'always' },
     { key: 'profile',     label: 'Profil',      href: '#/profile',     visibility: 'transient' },
-    { key: 'database',    label: 'Adatbázis',   href: '#/database',    visibility: 'admin' },
-    { key: 'yearly',      label: 'Statisztikák',href: '#/yearly',      visibility: 'admin' },
+    { key: 'database',    label: 'Adatbázis',   href: '#/database',    visibility: 'editor' },
+    { key: 'yearly',      label: 'Statisztikák',href: '#/yearly',      visibility: 'editor' },
     { key: 'qr',          label: 'QR',          href: '#/qr',          visibility: 'admin' },
-    { key: 'members',     label: 'Tagok',       href: '#/members',     visibility: 'admin' },
+    { key: 'members',     label: 'Tagok',       href: '#/members',     visibility: 'editor' },
     { key: 'accounting',  label: 'Elszámolás',  href: '#/accounting',  visibility: 'admin' },
     { key: 'payments',    label: 'Befizetések', href: '#/payments',    visibility: 'admin' },
     { key: 'settings',    label: 'Beállítások', href: '#/settings',    visibility: 'admin' },
@@ -61,11 +60,13 @@
 
   const isLoggedIn = $derived(!!authState.user);
   const isAdmin = $derived(authState.isAdmin);
+  const isEditor = $derived(authState.isEditor);
 
   const visibleTabs = $derived(TABS.filter((t) => {
     if (t.visibility === 'always') return true;
     if (t.visibility === 'transient') return t.key === currentPage;
     if (t.visibility === 'authed') return isLoggedIn;
+    if (t.visibility === 'editor') return isEditor;
     if (t.visibility === 'admin') return isAdmin;
     return false;
   }));

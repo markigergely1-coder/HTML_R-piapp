@@ -21,7 +21,7 @@
     updateMemberPrefs,
     addAttendanceBatch,
     upsertSelfRegistration,
-    deleteAttendanceForPlayerOnDate,
+    addMember,
     DEFAULT_NOTIFICATION_PREFS,
     type Member,
     type MemberNotificationPrefs,
@@ -71,7 +71,7 @@
   // UI State
   let saving = $state(false);
   let toast = $state<{ kind: 'success' | 'error' | 'info'; msg: string } | null>(null);
-  let loading = $state(true);
+  let loadingMember = $state(false);
 
   // Computed
   let hue = $derived(member ? avatarHue(member.name) : 0);
@@ -79,7 +79,7 @@
   let pushEnabled = $derived(prefs.enabled && subscriptions.length > 0);
 
   // Mount logic
-  onMount(async () => {
+  onMount(() => {
     // Determine dates
     const futureCandidates = generateTuesdayDates(0, 2);
     const today = todayInHungary();
@@ -91,10 +91,6 @@
     const lastPast = pastDates[pastDates.length - 1] ?? null;
     pastDate = lastPast && lastPast !== nextDate ? lastPast : null;
 
-    if (authState.user?.email) {
-      await loadMemberData(authState.user.email);
-    }
-    
     // Check deep link
     const hashParams = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
     if (hashParams.get('action') === 'add-guest') {
@@ -102,32 +98,59 @@
       guestCount = 1;
       guestNames = [''];
     }
+  });
 
-    loading = false;
+  // Reaktív tag adat betöltés, amikor az auth állapot megérkezik vagy változik
+  $effect(() => {
+    const email = authState.user?.email;
+    if (!authState.loading && email) {
+      if (!member || member.email?.toLowerCase() !== email.toLowerCase()) {
+        void loadMemberData(email);
+      }
+    }
   });
 
   async function loadMemberData(email: string) {
-    const m = await getMemberByEmail(email);
-    if (!m) return;
-    
-    member = m;
-    nameEdit = m.name;
-    if (m.prefs?.notifications) {
-      prefs = JSON.parse(JSON.stringify(m.prefs.notifications));
+    if (loadingMember) return;
+    loadingMember = true;
+    try {
+      let m = await getMemberByEmail(email);
+      if (!m) {
+        // Első belépéskor auto-onboarding fallback
+        const displayName = authState.user?.displayName || '';
+        const name = displayName.trim() || email.split('@')[0];
+        try {
+          await addMember({ name, email: email.toLowerCase().trim(), active: true });
+          m = await getMemberByEmail(email);
+        } catch (e) {
+          console.warn('[Me] Failed to auto-create member:', e);
+        }
+      }
+      if (!m) return;
+      
+      member = m;
+      nameEdit = m.name;
+      if (m.prefs?.notifications) {
+        prefs = JSON.parse(JSON.stringify(m.prefs.notifications));
+      }
+
+      const records = await getAttendanceForPlayer(m.name);
+      myAttendance = new Set(records.filter((r) => r.status === 'Yes' && r.event_date).map((r) => r.event_date));
+      myDeclined = new Set(records.filter((r) => r.status === 'No' && r.event_date).map((r) => r.event_date));
+
+      // Parallel push check
+      const [supported, subs] = await Promise.all([
+        isPushSupported(),
+        getMySubscriptions(m.id).catch(() => [] as PushSubscription[])
+      ]);
+      pushSupported = supported;
+      pushPermission = currentPermission();
+      subscriptions = subs;
+    } catch (err) {
+      console.error('[Me] loadMemberData error:', err);
+    } finally {
+      loadingMember = false;
     }
-
-    const records = await getAttendanceForPlayer(m.name);
-    myAttendance = new Set(records.filter((r) => r.status === 'Yes' && r.event_date).map((r) => r.event_date));
-    myDeclined = new Set(records.filter((r) => r.status === 'No' && r.event_date).map((r) => r.event_date));
-
-    // Parallel push check
-    const [supported, subs] = await Promise.all([
-      isPushSupported(),
-      getMySubscriptions(m.id).catch(() => [] as PushSubscription[])
-    ]);
-    pushSupported = supported;
-    pushPermission = currentPermission();
-    subscriptions = subs;
   }
 
   // Auth actions
@@ -135,9 +158,7 @@
     try {
       await signIn();
       if (authState.user?.email) {
-        loading = true;
         await loadMemberData(authState.user.email);
-        loading = false;
       }
     } catch (e) {
       console.warn(e);
@@ -273,7 +294,9 @@
     pushSubscribing = true;
     showPushOptIn = false;
     try {
-      await subscribeToPush(member.id);
+      const email = member.email || authState.user?.email || '';
+      const result = await subscribeToPush(member.id, email.toLowerCase().trim());
+      if (!result.ok) console.warn('[Me] subscribeToPush failed:', result.error);
       subscriptions = await getMySubscriptions(member.id);
       pushPermission = currentPermission();
       if (subscriptions.length > 0) {
@@ -329,7 +352,7 @@
   <Header currentPage="me" />
   
   <main id="me-body">
-    {#if loading}
+    {#if authState.loading || (authState.user && !member && loadingMember)}
       <div class="px-5 pt-5 space-y-3">
         <div class="h-32 rounded-[28px] animate-pulse" style="background:var(--line)"></div>
         <div class="h-40 rounded-[22px] animate-pulse" style="background:var(--line)"></div>

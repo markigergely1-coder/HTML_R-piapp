@@ -136,20 +136,27 @@ export async function getAllAttendanceRecords(): Promise<RawAttendance[]> {
  * az adott névhez tartozó rekordok jönnek le.
  */
 export async function getAttendanceForPlayer(name: string): Promise<RawAttendance[]> {
-  const q = query(collection(db, COLLECTIONS.ATTENDANCE), where('name', '==', name));
-  const snap = await getDocs(q);
+  const names = [name];
+  const lower = name.toLowerCase().trim();
+  if (lower === 'flóra takács') names.push('Flóra');
+  if (lower === 'flóra') names.push('flóra takács');
+
   const records: RawAttendance[] = [];
-  snap.forEach((doc) => {
-    const d = doc.data();
-    const mode = (d.mode ?? 'valós').toString().toLowerCase();
-    if (mode === 'teszt') return;
-    records.push({
-      name,
-      status: (d.status ?? '').toString().trim(),
-      event_date: d.event_date ?? '',
-      mode,
+  for (const n of names) {
+    const q = query(collection(db, COLLECTIONS.ATTENDANCE), where('name', '==', n));
+    const snap = await getDocs(q);
+    snap.forEach((doc) => {
+      const d = doc.data();
+      const mode = (d.mode ?? 'valós').toString().toLowerCase();
+      if (mode === 'teszt') return;
+      records.push({
+        name,
+        status: (d.status ?? '').toString().trim(),
+        event_date: d.event_date ?? '',
+        mode,
+      });
     });
-  });
+  }
   return records;
 }
 
@@ -309,7 +316,8 @@ export interface NewAttendanceRow {
   name: string;
   status: 'Yes' | 'No';
   event_date: string;
-  mode: 'valós' | 'teszt';
+  mode?: 'valós' | 'teszt';
+  is_guest?: boolean;
 }
 
 /** Batch írás: több regisztráció egyszerre. */
@@ -323,7 +331,7 @@ export async function addAttendanceBatch(rows: NewAttendanceRow[]): Promise<numb
       name: r.name,
       status: r.status,
       event_date: r.event_date,
-      mode: r.mode,
+      mode: r.mode || 'valós',
       timestamp: serverTimestamp(),
     });
     count++;
@@ -331,6 +339,63 @@ export async function addAttendanceBatch(rows: NewAttendanceRow[]): Promise<numb
   await batch.commit();
   invalidate('attendance');
   return count;
+}
+
+/**
+ * Admin / szerkesztő regisztráció: a megadott neveket "jelen"-nek jelöli az alkalmon.
+ *
+ * Az `addAttendanceBatch`-csel szemben nem csak hozzáfűz:
+ * - ha valakinek van "No" rekordja az adott napra, azt törli (különben a
+ *   megjelenítés továbbra is "nem jön"-nek mutatná, mert a "No" felülírja a "Yes"-t);
+ * - ha már van érvényes "Yes" rekordja, nem hoz létre duplikátumot.
+ * A név-egyezés szóköz-toleráns (trim), mint a megjelenítésnél.
+ */
+export async function registerAttendees(
+  rows: NewAttendanceRow[],
+): Promise<{ added: number; alreadyPresent: number; clearedDeclines: number }> {
+  const result = { added: 0, alreadyPresent: 0, clearedDeclines: 0 };
+  if (rows.length === 0) return result;
+
+  const batch = writeBatch(db);
+  const dates = [...new Set(rows.map((r) => r.event_date))];
+  for (const date of dates) {
+    const snap = await getDocs(
+      query(collection(db, COLLECTIONS.ATTENDANCE), where('event_date', '==', date)),
+    );
+    for (const r of rows.filter((x) => x.event_date === date)) {
+      const key = r.name.trim();
+      const mine = snap.docs.filter((d) => {
+        const data = d.data();
+        const mode = (data.mode ?? 'valós').toString().toLowerCase();
+        return mode !== 'teszt' && (data.name ?? '').toString().trim() === key;
+      });
+      let hasYes = false;
+      for (const d of mine) {
+        const status = (d.data().status ?? '').toString().trim();
+        if (status === 'No') {
+          batch.delete(d.ref);
+          result.clearedDeclines++;
+        } else if (status === 'Yes') {
+          hasYes = true;
+        }
+      }
+      if (hasYes) {
+        result.alreadyPresent++;
+      } else {
+        batch.set(doc(collection(db, COLLECTIONS.ATTENDANCE)), {
+          name: key,
+          status: 'Yes',
+          event_date: date,
+          mode: r.mode || 'valós',
+          timestamp: serverTimestamp(),
+        });
+        result.added++;
+      }
+    }
+  }
+  await batch.commit();
+  invalidate('attendance');
+  return result;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -719,18 +784,21 @@ export async function updateMemberPrefs(id: string, prefs: MemberPrefs): Promise
  * Ha több duplikátum van, mindet kitörli. Visszaadja a törölt rekordok számát.
  */
 export async function deleteAttendanceForPlayerOnDate(name: string, eventDate: string): Promise<number> {
+  // Dátumra kérdezünk és a nevet kliens oldalon, trim-elve hasonlítjuk — így a
+  // véletlen szóközzel mentett nevek is törölhetők (a megjelenítés is trim-el).
   const q = query(
     collection(db, COLLECTIONS.ATTENDANCE),
-    where('name', '==', name),
     where('event_date', '==', eventDate),
   );
   const snap = await getDocs(q);
+  const key = name.trim();
   let count = 0;
   // batched delete (Firestore max 500 / batch — bőven elég itt)
   const batch = writeBatch(db);
   snap.forEach((d) => {
     const data = d.data();
-    if ((data.status ?? '') === 'Yes') {
+    if ((data.name ?? '').toString().trim() !== key) return;
+    if ((data.status ?? '').toString().trim() === 'Yes') {
       batch.delete(d.ref);
       count++;
     }
@@ -751,7 +819,12 @@ export async function upsertSelfRegistration(name: string, eventDate: string, st
   );
   const snap = await getDocs(q);
   if (!snap.empty) {
-    await updateDoc(snap.docs[0].ref, { status, timestamp: serverTimestamp() });
+    const batch = writeBatch(db);
+    batch.update(snap.docs[0].ref, { status, mode: 'valós', timestamp: serverTimestamp() });
+    for (let i = 1; i < snap.docs.length; i++) {
+      batch.delete(snap.docs[i].ref);
+    }
+    await batch.commit();
   } else {
     await addDoc(collection(db, COLLECTIONS.ATTENDANCE), {
       name, status, event_date: eventDate, mode: 'valós', timestamp: serverTimestamp(),
