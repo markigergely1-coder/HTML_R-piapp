@@ -5,13 +5,11 @@
   import { logEvent } from '../lib/logger';
   import {
     getAllSettlements,
-    getAllInvoices,
     getAllNameMappings,
     addNameMapping,
     deleteNameMapping,
     getSettlement,
     type Settlement,
-    type Invoice,
     type NameMapping,
     type FullSettlement,
   } from '../lib/firestore';
@@ -27,7 +25,6 @@
   // State
   let loading = $state(true);
   
-  let invoices = $state<Invoice[]>([]);
   let settlements = $state<Settlement[]>([]);
   let mappings = $state<NameMapping[]>([]);
   
@@ -95,13 +92,11 @@
     }
 
     try {
-      const [s, i, m] = await Promise.all([
+      const [s, m] = await Promise.all([
         getAllSettlements(),
-        getAllInvoices(),
         getAllNameMappings().catch(() => []),
       ]);
       settlements = s;
-      invoices = i;
       mappings = m;
 
       const first = sortedSettlements[0];

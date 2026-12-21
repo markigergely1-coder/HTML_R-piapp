@@ -172,7 +172,7 @@
   }
 
   // Event handlers
-  async function handleRegister(date: string, status: 'Yes' | 'No', isPast: boolean) {
+  async function handleRegister(date: string, status: 'Yes' | 'No', _isPast: boolean) {
     if (!member || saving) return;
     saving = true;
     try {

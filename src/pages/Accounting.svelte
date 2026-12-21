@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
   import { authState, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';

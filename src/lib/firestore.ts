@@ -232,7 +232,9 @@ export async function getAllMembers(): Promise<Member[]> {
 export async function addMember(input: { name: string; email: string; active: boolean }): Promise<string> {
   const ref = await addDoc(collection(db, COLLECTIONS.MEMBERS), {
     name: input.name.trim(),
-    email: input.email.trim(),
+    // Kisbetűsítve: a getMemberByEmail kisbetűs címre keres (különben belépéskor
+    // nem találná meg a tagot, és duplikált rekord jönne létre)
+    email: input.email.trim().toLowerCase(),
     active: input.active,
   });
   invalidate('members');
@@ -243,7 +245,7 @@ export async function addMember(input: { name: string; email: string; active: bo
 export async function updateMember(id: string, updates: Partial<Omit<Member, 'id'>>): Promise<void> {
   const clean: Record<string, unknown> = {};
   if (updates.name !== undefined) clean.name = updates.name.trim();
-  if (updates.email !== undefined) clean.email = updates.email.trim();
+  if (updates.email !== undefined) clean.email = updates.email.trim().toLowerCase();
   if (updates.active !== undefined) clean.active = updates.active;
   await updateDoc(doc(db, COLLECTIONS.MEMBERS, id), clean);
   invalidate('members');

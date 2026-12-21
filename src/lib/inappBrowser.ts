@@ -27,13 +27,14 @@ export function detectInAppBrowser(): InAppDetection {
   // (Facebook/Messenger: FBAN, FBAV; Instagram: Instagram; TikTok: aweme, musical_ly stb.)
   const sources: { match: RegExp; name: string }[] = [
     { match: /FBAN|FBAV|FB_IAB/i, name: 'Facebook' },
+    // WeChat UA-ja "MicroMessenger" — a Messenger minta előtt kell vizsgálni
+    { match: /MicroMessenger/i, name: 'WeChat' },
     { match: /Messenger|FB_Messenger|MessengerLiteForiOS/i, name: 'Messenger' },
     { match: /Instagram/i, name: 'Instagram' },
     { match: /Twitter/i, name: 'Twitter / X' },
     { match: /Snapchat/i, name: 'Snapchat' },
     { match: /LinkedInApp/i, name: 'LinkedIn' },
     { match: /Line\//i, name: 'LINE' },
-    { match: /MicroMessenger/i, name: 'WeChat' },
     { match: /BytedanceWebview|TikTok|aweme|musical_ly/i, name: 'TikTok' },
   ];
   for (const s of sources) {
