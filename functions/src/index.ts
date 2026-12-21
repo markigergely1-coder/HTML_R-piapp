@@ -16,14 +16,14 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
-import * as admin from 'firebase-admin';
+import { initializeApp } from 'firebase-admin/app';
 import * as nodemailer from 'nodemailer';
 
 // Runtime: Node.js 22 (upgraded from 20)
 setGlobalOptions({ region: 'europe-west1', maxInstances: 3 });
 
 // Firebase Admin SDK inicializálás (csak egyszer)
-admin.initializeApp();
+initializeApp();
 
 // Push notification function-ök re-exportja
 export { tuesdayReminder, onCancellation, onAttendanceFullTeam } from './notifications';

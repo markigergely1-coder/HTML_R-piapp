@@ -13,7 +13,8 @@
 
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 
 // ─── Típusok (a frontend `firestore.ts`-szel egyezően) ───
 
@@ -89,7 +90,7 @@ async function sendPushToMember(
   payload: PushPayload,
   eventKey: EventKey,
 ): Promise<{ sent: number; failed: number }> {
-  const db = admin.firestore();
+  const db = getFirestore();
 
   // 1. Load member + prefs
   const memberSnap = await db.collection('members').doc(memberId).get();
@@ -131,7 +132,7 @@ async function sendPushToMember(
     try {
       // Data-only message — a service worker rajzolja ki a notification-t,
       // így az `actions` mezőt is támogatja (a notification payload nem támogatja).
-      await admin.messaging().send({
+      await getMessaging().send({
         token,
         data: {
           title: payload.title,
@@ -183,7 +184,7 @@ export async function sendRawPushToMember(
   memberId: string,
   payload: PushPayload,
 ): Promise<{ sent: number; failed: number; devices: { device: string; ok: boolean; reason?: string }[] }> {
-  const db = admin.firestore();
+  const db = getFirestore();
   const subsSnap = await db
     .collection('push_subscriptions')
     .where('memberId', '==', memberId)
@@ -209,7 +210,7 @@ export async function sendRawPushToMember(
       continue;
     }
     try {
-      await admin.messaging().send({
+      await getMessaging().send({
         token,
         data: {
           title: payload.title,
@@ -248,7 +249,7 @@ export async function sendRawPushToMember(
 
 /** Push küldés MINDEN aktív member-nek (a sendPushToMember a prefs alapján szűr). */
 async function broadcastToAllMembers(payload: PushPayload, eventKey: EventKey): Promise<void> {
-  const db = admin.firestore();
+  const db = getFirestore();
   const membersSnap = await db.collection('members').where('active', '!=', false).get();
   let totalSent = 0;
   let totalFailed = 0;
@@ -274,7 +275,7 @@ export const tuesdayReminder = onSchedule(
   },
   async () => {
     const today = todayInHungary();
-    const db = admin.firestore();
+    const db = getFirestore();
 
     // 1. Aktív tagok
     const membersSnap = await db.collection('members').where('active', '!=', false).get();
@@ -367,7 +368,7 @@ export const onAttendanceFullTeam = onDocumentCreated(
     const date = (data.event_date ?? '').toString();
     if (!date) return;
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const yesSnap = await db
       .collection('attendance_records')
       .where('event_date', '==', date)

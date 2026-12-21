@@ -1,9 +1,9 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
-import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
-import pdfParse from 'pdf-parse';
+import { PDFParse } from 'pdf-parse';
 
 const GMAIL_USER = defineSecret('GMAIL_USER');
 const GMAIL_PASS = defineSecret('GMAIL_PASS');
@@ -21,7 +21,7 @@ export const syncInvoicesFromEmail = onSchedule(
     console.log('Indul az email alapú számlafeldolgozás (ÖSSZES email ellenőrzésével)...');
     
     // 1. Meglévő számlák lekérése a Firestore-ból (hogy tudjuk, mit NE töltsünk le)
-    const db = admin.firestore();
+    const db = getFirestore();
     const invoicesRef = db.collection(FIRESTORE_INVOICES);
     const existingDocs = await invoicesRef.get();
     
@@ -64,7 +64,9 @@ export const syncInvoicesFromEmail = onSchedule(
 
         for await (const msg of messages) {
           if (!msg.envelope) continue;
-          const emailDate = msg.envelope.date || new Date();
+          // imapflow 2: a dátum lehet Date vagy string (ha a fejléc nem értelmezhető)
+          const parsedDate = msg.envelope.date ? new Date(msg.envelope.date) : null;
+          const emailDate = parsedDate && !isNaN(parsedDate.getTime()) ? parsedDate : new Date();
           
           // Kiszámoljuk a cél hónapot ugyanazzal a logikával
           let targetMonth = emailDate.getMonth(); // 0-indexed -> ez lesz az előző hónap 1-indexed formája!
@@ -96,8 +98,13 @@ export const syncInvoicesFromEmail = onSchedule(
 
           for (const attachment of parsedMail.attachments) {
             if (attachment.contentType === 'application/pdf') {
-              const pdfData = await pdfParse(attachment.content as Buffer);
-              const text = pdfData.text;
+              const parser = new PDFParse({ data: attachment.content as Buffer });
+              let text: string;
+              try {
+                text = (await parser.getText()).text;
+              } finally {
+                await parser.destroy();
+              }
 
               const regex = /(Végösszeg|Fizetendő|Összesen)\s*:?\s*([\d\s\.]+)\s*(Ft|HUF)/i;
               const match = regex.exec(text);
