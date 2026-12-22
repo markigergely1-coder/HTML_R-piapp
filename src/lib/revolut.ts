@@ -11,6 +11,7 @@
  */
 
 import type { SettlementPersonRow } from './firestore';
+import { groupByPayer } from './guests';
 
 export interface RevolutTransaction {
   /** Tisztított név (a leírásból kinyerve) */
@@ -222,15 +223,28 @@ export function parseRevolutCsv(text: string): RevolutParseResult {
 // Befizetés-egyeztetés
 // ─────────────────────────────────────────────────────────────────
 
+/** Név → ékezet- és kisbetű-független szavak ("MÁRKI László" → ["marki", "laszlo"]). */
+function nameTokens(name: string): string[] {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
 /**
  * Egyezteti a Revolut tranzakciókat a settlement osszesito-jával.
  *
- * Algoritmus tagonként:
- *  1) Ha van mentett név-mapping (revolut→system), próbálkozunk azzal
- *  2) Ha nincs vagy nem talált, próbáljuk a saját néven (case-insensitive)
- *  3) Fuzzy fallback: a rendszerbeli első/utolsó név egyezik-e a Revolut névben
- *     (csak akkor egyezik, ha PONTOSAN EGY ilyen jelölt van)
- *  4) Státusz: paid / overpaid / underpaid / unpaid (tolerance figyelembevételével)
+ * Fizetőnként (saját + vendégek díja együtt), a biztostól a bizonytalan felé haladva:
+ *  1) mentett név-mapping (revolut→system)
+ *  2) azonos név (ékezet, kis/nagybetű és névsorrend nem számít)
+ *  3) a teljes rendszerbeli név szerepel a Revolut névben (pl. plusz keresztnév)
+ *  4) csak az első vagy utolsó névrész egyezik
+ * Minden kör az ÖSSZES fizetőre lefut a következő előtt, és egy tranzakció csak
+ * egyszer használható fel. A 2-4. kör csak kölcsönösen egyértelmű párt fogad el
+ * (pl. közös vezetéknévnél nem találgat → kézi párosítás kell).
+ * Státusz: paid / overpaid / underpaid / unpaid (tolerance figyelembevételével)
  */
 export function matchPayments(
   perPerson: SettlementPersonRow[],
@@ -247,59 +261,53 @@ export function matchPayments(
     systemToRev.set(sys.toLowerCase(), revUpper);
   }
 
-  // Csak fő tagok (vendégek "Foo - Bar" formátum, kihagyjuk)
-  const mainMembers = perPerson.filter((p) => !p.name.includes(' - '));
+  const payers = groupByPayer(perPerson);
+  const matches = new Map<string, RevolutTransaction>(); // system_name → tranzakció
+  const used = new Set<RevolutTransaction>();
+  const assign = (payerName: string, t: RevolutTransaction) => {
+    matches.set(payerName, t);
+    used.add(t);
+  };
+
+  // 1) Manuális mapping
+  for (const p of payers) {
+    const revUpper = systemToRev.get(p.name.toLowerCase());
+    const t = revUpper ? txByName.get(revUpper) : undefined;
+    if (t && !used.has(t)) assign(p.name, t);
+  }
+
+  // 2-4) Névegyezés, egyre lazább feltétellel
+  const passes: ((sys: string[], rev: string[]) => boolean)[] = [
+    (sys, rev) => [...sys].sort().join(' ') === [...rev].sort().join(' '),
+    (sys, rev) => sys.every((x) => rev.includes(x)),
+    (sys, rev) => rev.includes(sys[0]!) || rev.includes(sys[sys.length - 1]!),
+  ];
+  const payerTokens = payers.map((p) => ({ name: p.name, tokens: nameTokens(p.name) })).filter((p) => p.tokens.length > 0);
+  const txTokens = transactions.map((t) => ({ t, tokens: nameTokens(t.name) }));
+  for (const fits of passes) {
+    const pairs: [string, RevolutTransaction][] = [];
+    for (const p of payerTokens) {
+      if (matches.has(p.name)) continue;
+      const candidates = txTokens.filter((x) => !used.has(x.t) && fits(p.tokens, x.tokens));
+      if (candidates.length !== 1) continue;
+      const only = candidates[0]!;
+      // A már párosított fizetők is számítanak: egy másik "Márki" utalása ne menjen automatikusan a megmaradóhoz
+      if (payerTokens.filter((q) => fits(q.tokens, only.tokens)).length !== 1) continue;
+      pairs.push([p.name, only.t]);
+    }
+    for (const [name, t] of pairs) assign(name, t);
+  }
 
   const results: PaymentMatchResult[] = [];
   const matchedRevolutNames = new Set<string>();
 
-  for (const m of mainMembers) {
+  for (const m of payers) {
     const sysName = m.name;
     const expected = m.amount;
-    let paid: number | null = null;
-    let matchedRev: string | null = null;
-
-    // 1) Manuális mapping
-    const mappedRevUpper = systemToRev.get(sysName.toLowerCase());
-    if (mappedRevUpper) {
-      const t = txByName.get(mappedRevUpper);
-      if (t) {
-        paid = t.amount;
-        matchedRev = t.name;
-        matchedRevolutNames.add(t.name);
-      }
-    }
-
-    // 2) Direct név egyezés (case-insensitive)
-    if (paid === null) {
-      const direct = txByName.get(sysName.toUpperCase());
-      if (direct) {
-        paid = direct.amount;
-        matchedRev = direct.name;
-        matchedRevolutNames.add(direct.name);
-      }
-    }
-
-    // 3) Fuzzy: első/utolsó névrész egyezés
-    if (paid === null) {
-      const parts = sysName.split(/\s+/).filter(Boolean);
-      const first = (parts[0] ?? '').toLowerCase();
-      const last = (parts[parts.length - 1] ?? '').toLowerCase();
-      const candidates: RevolutTransaction[] = [];
-      for (const t of transactions) {
-        if (matchedRevolutNames.has(t.name)) continue;
-        const tLower = t.name.toLowerCase();
-        if ((first && tLower.includes(first)) || (last && last !== first && tLower.includes(last))) {
-          candidates.push(t);
-        }
-      }
-      if (candidates.length === 1) {
-        const c = candidates[0]!;
-        paid = c.amount;
-        matchedRev = c.name;
-        matchedRevolutNames.add(c.name);
-      }
-    }
+    const match = matches.get(sysName);
+    const paid = match ? match.amount : null;
+    const matchedRev = match ? match.name : null;
+    if (match) matchedRevolutNames.add(match.name);
 
     let diff: number | null = null;
     let status: PaymentStatus;

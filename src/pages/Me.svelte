@@ -3,6 +3,7 @@
   import Header from '../components/Header.svelte';
   import { authState, signIn } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
+  import { guestAttendanceName } from '../lib/guests';
   import {
     pastTuesdaysForDisplay,
     generateTuesdayDates,
@@ -141,7 +142,7 @@
       // Parallel push check
       const [supported, subs] = await Promise.all([
         isPushSupported(),
-        getMySubscriptions(m.id).catch(() => [] as PushSubscription[])
+        getMySubscriptions(m.id, email).catch(() => [] as PushSubscription[])
       ]);
       pushSupported = supported;
       pushPermission = currentPermission();
@@ -213,7 +214,7 @@
     saving = true;
     try {
       const rows: NewAttendanceRow[] = validNames.map(n => ({
-        name: `${member!.name} vendége (${n})`,
+        name: guestAttendanceName(member!.name, n),
         event_date: date,
         status: 'Yes',
         is_guest: true
@@ -276,8 +277,8 @@
       if (!member) return;
       pushSubscribing = true;
       try {
-        await unsubscribeFromPush(member.id);
-        subscriptions = await getMySubscriptions(member.id);
+        await unsubscribeFromPush(member.id, member.email);
+        subscriptions = await getMySubscriptions(member.id, member.email);
         prefs.enabled = false;
         await savePrefs();
         showToast('info', 'Értesítések kikapcsolva az eszközön');
@@ -297,7 +298,7 @@
       const email = member.email || authState.user?.email || '';
       const result = await subscribeToPush(member.id, email.toLowerCase().trim());
       if (!result.ok) console.warn('[Me] subscribeToPush failed:', result.error);
-      subscriptions = await getMySubscriptions(member.id);
+      subscriptions = await getMySubscriptions(member.id, member.email);
       pushPermission = currentPermission();
       if (subscriptions.length > 0) {
         prefs.enabled = true;

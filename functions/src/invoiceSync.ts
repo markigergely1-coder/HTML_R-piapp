@@ -4,6 +4,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { PDFParse } from 'pdf-parse';
+import { downloadMessageSource, listInvoiceHeaders } from './invoiceMailbox';
 import { extractInvoiceAmount, invoiceTargetMonth, normalizeEmailDate } from './invoiceParsing';
 
 const GMAIL_USER = defineSecret('GMAIL_USER');
@@ -60,10 +61,10 @@ export const syncInvoicesFromEmail = onSchedule(
         };
 
         // CSAK A FEJLÉCEKET (envelope) kérjük le először, hogy gyors legyen és ne egye a RAM-ot
-        const messages = client.fetch(searchCriteria, { envelope: true, uid: true });
+        const messages = await listInvoiceHeaders(client, searchCriteria);
         let newInvoiceCount = 0;
 
-        for await (const msg of messages) {
+        for (const msg of messages) {
           if (!msg.envelope) continue;
           // imapflow 2: a dátum lehet Date vagy string (ha a fejléc nem értelmezhető)
           const emailDate = normalizeEmailDate(msg.envelope.date);
@@ -80,13 +81,13 @@ export const syncInvoicesFromEmail = onSchedule(
           console.log(`[FELDOLGOZÁS] Új vagy hiányzó hónap: ${monthKey} (UID: ${msg.uid}). PDF letöltése...`);
           
           // Csak most kérjük le a teljes levelet a PDF-el együtt, ha még nincs meg az adatbázisban!
-          const fullMsg = await client.fetchOne(msg.uid, { source: true });
-          if (!fullMsg || !fullMsg.source) {
+          const source = await downloadMessageSource(client, msg.uid);
+          if (!source) {
              console.log('Hiba a levél letöltésekor, ugrás...');
              continue;
           }
 
-          const parsedMail = await simpleParser(fullMsg.source);
+          const parsedMail = await simpleParser(source);
           let invoiceSaved = false;
 
           for (const attachment of parsedMail.attachments) {
@@ -119,6 +120,10 @@ export const syncInvoicesFromEmail = onSchedule(
                 break;
               }
             }
+          }
+
+          if (!invoiceSaved) {
+            console.error(`[HIÁNYZÓ SZÁMLA] ${monthKey} (UID: ${msg.uid}): nem található PDF vagy felismerhető összeg, kézi rögzítés kell.`);
           }
         }
         

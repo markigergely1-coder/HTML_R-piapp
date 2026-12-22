@@ -697,7 +697,7 @@ export const TESTS: SelfTest[] = [
       const email = requireAuth();
       const me = await fs.getMemberByEmail(email);
       if (!me) throw new SkipError('Nincs tag-rekord');
-      const subs = await getMySubscriptions(me.id);
+      const subs = await getMySubscriptions(me.id, me.email);
       const enabled = subs.filter((s) => s.enabled);
       if (subs.length === 0) throw new SkipError('Egy eszköz sincs feliratkozva');
       return `${enabled.length}/${subs.length} engedélyezve: ${enabled.map((s) => s.device).join(', ') || '–'}`;

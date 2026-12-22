@@ -471,3 +471,26 @@ describe('teszt-infrastruktúra', () => {
     expect(found).toBe(true);
   });
 });
+
+// ═════════════════════════════════════════════════════════════════
+describe('régi "X vendége (Y)" vendégrekordok', () => {
+  it('egységes néven olvassa, nem duplikálja, és törölni is tudja', async () => {
+    actAs('anon');
+    await seedAttendance([att('Lea vendége (Zoé)', 'Yes')]);
+    expect(await fs.getAttendanceForDate(D1)).toEqual(['Lea - Zoé']);
+    expect((await fs.getAllAttendanceRecords()).map((r) => r.name)).toEqual(['Lea - Zoé']);
+    expect(await fs.getAttendanceForPlayer('Lea - Zoé')).toHaveLength(1);
+    expect(await fs.registerAttendees([{ name: 'Lea - Zoé', status: 'Yes', event_date: D1 }]))
+      .toEqual({ added: 0, alreadyPresent: 1, clearedDeclines: 0 });
+    expect(await fs.deleteAttendanceForPlayerOnDate('Lea - Zoé', D1)).toBe(1);
+  });
+
+  it('mentett elszámolásban is a meghívóhoz tartozik', async () => {
+    actAs('admin');
+    await fs.saveSettlement({
+      year: 2026, month: 5, monthName: 'Május', breakdown: [],
+      perPerson: [{ name: 'Lea vendége (Zoé)', count: 1, amount: 2000 }],
+    });
+    expect((await fs.getSettlement(2026, 5))!.perPerson).toEqual([{ name: 'Lea - Zoé', count: 1, amount: 2000 }]);
+  });
+});

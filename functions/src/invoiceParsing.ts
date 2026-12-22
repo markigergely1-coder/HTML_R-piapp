@@ -3,31 +3,33 @@
  */
 
 /**
+ * Összeg: számjegyek szóköz / pont / vessző tagolással, opcionális ",-" véggel.
+ * Vessző csak közvetlenül számjegy előtt lehet (a felsorolás vesszője nem az).
+ */
+const AMOUNT = String.raw`(\d(?:[\d\s.]|,(?=\d))*)(?:[,.]?-+)?\s*(?:Ft|HUF)`;
+
+/** "103.520,00" / "103 520" / "103,520" / "103520.00" → egész Ft */
+function parseHuf(raw: string): number {
+  const compact = raw.replace(/\s/g, '');
+  // A végén álló 1-2 jegy tizedes (fillér), a 3 jegyű csoport ezres tagolás
+  const m = /^(.*?)(?:[.,](\d{1,2}))?$/.exec(compact)!;
+  const whole = m[1]!.replace(/[.,]/g, '');
+  return Math.round(Number(`${whole}.${m[2] ?? '0'}`));
+}
+
+/**
  * Kiolvassa a fizetendő végösszeget a számla PDF szövegéből.
  * 1) Elsődleges: "Végösszeg / Fizetendő / Összesen: 103.520 Ft"
  * 2) Tartalék: a szövegben szereplő UTOLSÓ "... Ft / HUF" összeg
  * Visszatér null-lal, ha semmi nem található.
  */
 export function extractInvoiceAmount(text: string): number | null {
-  const regex = /(Végösszeg|Fizetendő|Összesen)\s*:?\s*([\d\s\.]+)\s*(Ft|HUF)/i;
-  const match = regex.exec(text);
-
-  let amount: number | null = null;
-  if (match) {
-    const amountStr = match[2].replace(/[\s\xa0\.]/g, '');
-    amount = parseInt(amountStr, 10);
-  } else {
-    const altRegex = /(?<!\d)([\d\s\.]+)\s*(Ft|HUF)/ig;
-    let altMatch;
-    let lastAltMatch = null;
-    while ((altMatch = altRegex.exec(text)) !== null) {
-      lastAltMatch = altMatch;
-    }
-    if (lastAltMatch) {
-      const amountStr = lastAltMatch[1].replace(/[\s\xa0\.]/g, '');
-      amount = parseInt(amountStr, 10);
-    }
-  }
+  const labelled = new RegExp(String.raw`(?:Végösszeg|Fizetendő|Összesen)\s*:?\s*${AMOUNT}`, 'i').exec(text);
+  const raw = labelled
+    ? labelled[1]
+    : [...text.matchAll(new RegExp(String.raw`(?<!\d)${AMOUNT}`, 'gi'))].at(-1)?.[1];
+  if (!raw) return null;
+  const amount = parseHuf(raw);
   return amount && Number.isFinite(amount) ? amount : null;
 }
 

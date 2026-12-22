@@ -96,11 +96,11 @@ describe('parseRevolutCsv — hibás bemenet', () => {
 
 describe('matchPayments', () => {
   const people: SettlementPersonRow[] = [
-    { name: 'János Kiss', count: 3, amount: 6900 },
+    { name: 'János Kiss', count: 2, amount: 4600 },
     { name: 'Éva Nagy', count: 2, amount: 4600 },
     { name: 'Gergely Márki', count: 4, amount: 9200 },
     { name: 'Boti', count: 1, amount: 2300 },
-    { name: 'János Kiss - Vendég Pál', count: 1, amount: 2300 }, // vendég → kihagyjuk
+    { name: 'János Kiss - Vendég Pál', count: 1, amount: 2300 }, // vendég → a meghívó fizeti
   ];
   const tx = (name: string, amount: number): RevolutTransaction => ({ name, amount, rawDescription: `from ${name}` });
 
@@ -140,10 +140,39 @@ describe('matchPayments', () => {
     expect(results.find((r) => r.systemName === 'Anna Szabó')!.status).toBe('unpaid');
   });
 
-  it('a vendégsorokat ("X - Y") kihagyja', () => {
+  it('a vendégsor ("X - Y") nem külön fizető, a díja a meghívóé', () => {
     const { results } = matchPayments(people, [], new Map(), 500);
     expect(results.map((r) => r.systemName)).not.toContain('János Kiss - Vendég Pál');
     expect(results).toHaveLength(4);
+    expect(results.find((r) => r.systemName === 'János Kiss')!.expected).toBe(6900);
+  });
+
+  it('aki csak a saját részét fizeti ki, a vendégét nem → underpaid', () => {
+    const { results } = matchPayments(people, [tx('JÁNOS KISS', 4600)], new Map(), 500);
+    expect(results.find((r) => r.systemName === 'János Kiss')!.status).toBe('underpaid');
+  });
+
+  const markiak: SettlementPersonRow[] = [
+    { name: 'Gergely Márki', count: 1, amount: 5000 },
+    { name: 'László Márki', count: 1, amount: 5000 },
+  ];
+  const statuses = (r: ReturnType<typeof matchPayments>) => r.results.map((x) => x.status);
+
+  it.each([
+    ['mapping nélkül', new Map<string, string>()],
+    ['mappinggel', new Map([['MÁRKI LÁSZLÓ', 'László Márki']])],
+  ])('közös vezetéknév: csak az a fizetett, aki utalt (%s)', (_l, mapping) => {
+    expect(statuses(matchPayments(markiak, [tx('MÁRKI LÁSZLÓ', 5000)], mapping, 500))).toEqual(['unpaid', 'paid']);
+  });
+
+  it('közös vezetéknév: harmadik családtag utalását nem osztja ki találgatással', () => {
+    const r = matchPayments(markiak, [tx('MÁRKI LÁSZLÓ', 5000), tx('MÁRKI KATALIN', 5000)], new Map(), 500);
+    expect(statuses(r)).toEqual(['unpaid', 'paid']);
+    expect(r.matchedRevolutNames.has('MÁRKI KATALIN')).toBe(false);
+  });
+
+  it('plusz keresztnévvel is párosít', () => {
+    expect(statuses(matchPayments(markiak, [tx('Márki Gergely Ádám', 5000)], new Map(), 500))).toEqual(['paid', 'unpaid']);
   });
 
   it.each([

@@ -21,6 +21,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { cached, invalidate, TTL } from './cache';
+import { legacyGuestName, normalizeAttendeeName, normalizePersonRows } from './guests';
 
 export const COLLECTIONS = {
   ATTENDANCE: 'attendance_records',
@@ -80,7 +81,7 @@ export async function getAttendeesByDates(
     const d = doc.data();
     const mode = (d.mode ?? 'valós').toString().toLowerCase();
     if (mode === 'teszt') return;
-    const name = (d.name ?? '').toString().trim();
+    const name = normalizeAttendeeName((d.name ?? '').toString());
     if (!name) return;
     const status = (d.status ?? '').toString().trim();
     const eventDate = d.event_date;
@@ -117,7 +118,7 @@ export async function getAllAttendanceRecords(): Promise<RawAttendance[]> {
       const d = doc.data();
       const mode = (d.mode ?? 'valós').toString().toLowerCase();
       if (mode === 'teszt') return;
-      const name = (d.name ?? '').toString().trim();
+      const name = normalizeAttendeeName((d.name ?? '').toString());
       if (!name) return;
       records.push({
         name,
@@ -140,6 +141,8 @@ export async function getAttendanceForPlayer(name: string): Promise<RawAttendanc
   const lower = name.toLowerCase().trim();
   if (lower === 'flóra takács') names.push('Flóra');
   if (lower === 'flóra') names.push('flóra takács');
+  const legacyName = legacyGuestName(name);
+  if (legacyName) names.push(legacyName);
 
   const records: RawAttendance[] = [];
   for (const n of names) {
@@ -365,11 +368,11 @@ export async function registerAttendees(
       query(collection(db, COLLECTIONS.ATTENDANCE), where('event_date', '==', date)),
     );
     for (const r of rows.filter((x) => x.event_date === date)) {
-      const key = r.name.trim();
+      const key = normalizeAttendeeName(r.name);
       const mine = snap.docs.filter((d) => {
         const data = d.data();
         const mode = (data.mode ?? 'valós').toString().toLowerCase();
-        return mode !== 'teszt' && (data.name ?? '').toString().trim() === key;
+        return mode !== 'teszt' && normalizeAttendeeName((data.name ?? '').toString()) === key;
       });
       let hasYes = false;
       for (const d of mine) {
@@ -546,7 +549,7 @@ export async function getSettlement(year: number, month: number): Promise<FullSe
     month: Number(data.month_num ?? data.month ?? month),
     monthName,
     breakdown,
-    perPerson,
+    perPerson: normalizePersonRows(perPerson),
   };
 }
 
@@ -793,13 +796,13 @@ export async function deleteAttendanceForPlayerOnDate(name: string, eventDate: s
     where('event_date', '==', eventDate),
   );
   const snap = await getDocs(q);
-  const key = name.trim();
+  const key = normalizeAttendeeName(name);
   let count = 0;
   // batched delete (Firestore max 500 / batch — bőven elég itt)
   const batch = writeBatch(db);
   snap.forEach((d) => {
     const data = d.data();
-    if ((data.name ?? '').toString().trim() !== key) return;
+    if (normalizeAttendeeName((data.name ?? '').toString()) !== key) return;
     if ((data.status ?? '').toString().trim() === 'Yes') {
       batch.delete(d.ref);
       count++;

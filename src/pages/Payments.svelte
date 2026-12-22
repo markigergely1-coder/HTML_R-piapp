@@ -20,6 +20,7 @@
     type PaymentMatchResult,
   } from '../lib/revolut';
   import { formatHuf } from '../lib/cost';
+  import { groupByPayer } from '../lib/guests';
   import { MONTHS_HU, TOLERANCE } from '../lib/config';
 
   // State
@@ -65,9 +66,7 @@
   });
 
   // Derived values for Mappings tab
-  let sysNames = $derived((loadedSettlement?.perPerson ?? [])
-    .filter((p) => !p.name.includes(' - '))
-    .map((p) => p.name));
+  let sysNames = $derived(groupByPayer(loadedSettlement?.perPerson ?? []).map((p) => p.name));
   
   let alreadyMapped = $derived(new Set(mappings.map((m) => m.revolutName.toUpperCase())));
   let unpairedRevolut = $derived(csvTransactions

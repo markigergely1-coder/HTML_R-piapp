@@ -15,7 +15,7 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
 import { isPushSupported, subscribeToPush, getMySubscriptions, currentPermission } from './notifications';
-import { getMemberByEmail } from './firestore';
+import { getMemberByEmail, updateMemberPrefs, DEFAULT_NOTIFICATION_PREFS, type Member } from './firestore';
 
 const PROMPTED_KEY = 'ropi-push-prompted';
 
@@ -66,17 +66,17 @@ export function setupAutoPushPrompt(): void {
       if (!email) return;
       const member = await getMemberByEmail(email);
       if (!member) return;
-      const subs = await getMySubscriptions(member.id);
+      const subs = await getMySubscriptions(member.id, email);
       if (subs.length > 0) return; // már fel van iratkozva
       // Most felhozzuk a kártyát
-      showPrompt(member.id, email);
+      showPrompt(member, email);
     } catch (err) {
       console.warn('[pushPrompt] check failed:', err);
     }
   });
 }
 
-function showPrompt(memberId: string, memberEmail: string): void {
+function showPrompt(member: Member, memberEmail: string): void {
   // Ha már van egy ilyen modal nyitva, ne csináljunk újat
   if (document.getElementById('push-auto-prompt')) return;
 
@@ -140,8 +140,12 @@ function showPrompt(memberId: string, memberEmail: string): void {
     if (denyBtn) denyBtn.disabled = true;
     markPrompted();
     try {
-      const result = await subscribeToPush(memberId, memberEmail);
+      const result = await subscribeToPush(member.id, memberEmail);
       if (result.ok) {
+        // A szerver csak bekapcsolt beállítás mellett küld — a feliratkozás önmagában kevés
+        await updateMemberPrefs(member.id, {
+          notifications: { ...DEFAULT_NOTIFICATION_PREFS, ...member.prefs?.notifications, enabled: true },
+        });
         if (btn) btn.textContent = '✓ Sikeres!';
         setTimeout(close, 800);
       } else {

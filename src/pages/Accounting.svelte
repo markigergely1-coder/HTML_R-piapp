@@ -18,6 +18,7 @@
   } from '../lib/firestore';
   import { calculateMonthlyAccounting, type AccountingResult } from '../lib/accounting';
   import { formatHuf } from '../lib/cost';
+  import { groupByPayer } from '../lib/guests';
   import { MONTHS_HU } from '../lib/config';
 
   interface EmailRecipient {
@@ -170,35 +171,20 @@
     }
 
     const recipients: EmailRecipient[] = [];
-    const mainRows = effectiveCalc.perPerson.filter((p) => !p.name.includes(' - '));
 
-    for (const main of mainRows) {
-      const lookup = emailByName.get(main.name);
+    for (const payer of groupByPayer(effectiveCalc.perPerson)) {
+      const lookup = emailByName.get(payer.name);
       if (!lookup || !lookup.email || !lookup.active) continue;
-
-      const prefix = `${main.name} - `;
-      const guests = effectiveCalc.perPerson
-        .filter((p) => p.name.startsWith(prefix))
-        .map((p) => ({
-          name: p.name.slice(prefix.length),
-          count: p.count,
-          amount: p.amount,
-        }));
-
-      const guestTotalCount = guests.reduce((s, g) => s + g.count, 0);
-      const guestTotalAmount = guests.reduce((s, g) => s + g.amount, 0);
-      const total = main.amount + guestTotalAmount;
-
-      if (total <= 0) continue;
+      if (payer.amount <= 0) continue;
 
       recipients.push({
-        systemName: main.name,
+        systemName: payer.name,
         email: lookup.email,
-        count: main.count + guestTotalCount,
-        amount: total,
-        ownCount: main.count,
-        ownAmount: main.amount,
-        guests,
+        count: payer.count,
+        amount: payer.amount,
+        ownCount: payer.ownCount,
+        ownAmount: payer.ownAmount,
+        guests: payer.guests,
         selected: true,
       });
     }
@@ -442,24 +428,15 @@
       }
     }
 
-    // Filter: main people only (no " - " in name = not a guest/plusz ember), amount > 0
-    // Then aggregate: for each main person, add guest amounts too
-    const mainRows = effectiveCalc.perPerson.filter((p) => !p.name.includes(' - ') && p.amount > 0);
-
+    // Fizetőnként egy sor, a vendégeik díjával együtt
     const lines: string[] = [];
-    for (const main of mainRows) {
-      // Calculate total including their guests
-      const prefix = `${main.name} - `;
-      const guestTotal = effectiveCalc.perPerson
-        .filter((p) => p.name.startsWith(prefix))
-        .reduce((s, p) => s + p.amount, 0);
-      const total = main.amount + guestTotal;
-      if (total <= 0) continue;
+    for (const payer of groupByPayer(effectiveCalc.perPerson)) {
+      if (payer.amount <= 0) continue;
 
       // If onlyNonMembers, skip people who ARE active members with email
-      if (onlyNonMembers && memberNamesWithEmail.has(main.name)) continue;
+      if (onlyNonMembers && memberNamesWithEmail.has(payer.name)) continue;
 
-      lines.push(`@${main.name} - ${formatHuf(total)}`);
+      lines.push(`@${payer.name} - ${formatHuf(payer.amount)}`);
     }
 
     if (lines.length === 0) return '';

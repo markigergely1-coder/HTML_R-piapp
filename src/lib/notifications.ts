@@ -48,6 +48,18 @@ export async function sendTestPush(memberId: string): Promise<TestPushResult> {
 
 const PUSH_SUBS = 'push_subscriptions';
 
+/**
+ * Kötelező szűrő minden lekérdezéshez: a security rules csak akkor enged listázni,
+ * ha maga a lekérdezés a saját emailre szűkít (különben permission-denied).
+ */
+function ownedBy(memberEmail: string) {
+  return where('memberEmail', '==', normalizeEmail(memberEmail));
+}
+
+function normalizeEmail(email: string): string {
+  return email.toLowerCase().trim();
+}
+
 export interface PushSubscription {
   id: string;
   memberId: string;
@@ -84,8 +96,9 @@ export function currentPermission(): NotificationPermission {
  */
 export async function subscribeToPush(
   memberId: string,
-  memberEmail: string,
+  email: string,
 ): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
+  const memberEmail = normalizeEmail(email);
   if (!(await isPushSupported())) {
     return { ok: false, error: 'unsupported' };
   }
@@ -146,6 +159,7 @@ export async function subscribeToPush(
   const existing = await getDocs(query(
     collection(db, PUSH_SUBS),
     where('token', '==', token),
+    ownedBy(memberEmail),
   ));
 
   if (existing.empty) {
@@ -177,7 +191,7 @@ export async function subscribeToPush(
 /**
  * Unsubscribe — törli a token-t mindkét helyről (FCM + Firestore).
  */
-export async function unsubscribeFromPush(memberId: string): Promise<void> {
+export async function unsubscribeFromPush(memberId: string, memberEmail: string): Promise<void> {
   if (!messaging) return;
   try {
     // Aktuális token kitörlése FCM-ből
@@ -189,6 +203,7 @@ export async function unsubscribeFromPush(memberId: string): Promise<void> {
   const snap = await getDocs(query(
     collection(db, PUSH_SUBS),
     where('memberId', '==', memberId),
+    ownedBy(memberEmail),
   ));
   for (const d of snap.docs) {
     await deleteDoc(d.ref);
@@ -199,10 +214,11 @@ export async function unsubscribeFromPush(memberId: string): Promise<void> {
  * A jelenlegi member összes push subscription-je.
  * UI-hoz használjuk (eszköz lista a Saját oldalon).
  */
-export async function getMySubscriptions(memberId: string): Promise<PushSubscription[]> {
+export async function getMySubscriptions(memberId: string, memberEmail: string): Promise<PushSubscription[]> {
   const snap = await getDocs(query(
     collection(db, PUSH_SUBS),
     where('memberId', '==', memberId),
+    ownedBy(memberEmail),
   ));
   const list: PushSubscription[] = [];
   snap.forEach((d) => {
@@ -247,8 +263,9 @@ export async function deleteSubscription(subId: string): Promise<void> {
  */
 export async function refreshPushToken(
   memberId: string,
-  memberEmail: string,
+  email: string,
 ): Promise<{ action: 'none' | 'updated' | 'resubscribed' | 'skipped'; reason?: string }> {
+  const memberEmail = normalizeEmail(email);
   // Alap feltételek
   if (!(await isPushSupported())) return { action: 'skipped', reason: 'unsupported' };
   if (currentPermission() !== 'granted') return { action: 'skipped', reason: 'no-permission' };
@@ -296,6 +313,7 @@ export async function refreshPushToken(
   const existingSubs = await getDocs(query(
     collection(db, PUSH_SUBS),
     where('memberId', '==', memberId),
+    ownedBy(memberEmail),
     where('enabled', '==', true),
   ));
 

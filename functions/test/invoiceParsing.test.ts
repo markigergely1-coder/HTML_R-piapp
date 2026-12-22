@@ -12,6 +12,11 @@ describe('extractInvoiceAmount', () => {
     ['Összesen 85 200 Ft', 85_200],
     ['VÉGÖSSZEG: 1.234.567 Ft', 1_234_567], // kis/nagybetű független
     ['Végösszeg: 103\u00a0520 Ft', 103_520], // nem-törő szóköz
+    ['Végösszeg: 103.520,00 Ft', 103_520],
+    ['Fizetendő: 103 520,- Ft', 103_520],
+    ['Összesen: 103,520 HUF', 103_520],
+    ['Végösszeg: 103520.00 Ft', 103_520],
+    ['Végösszeg: 103.520,50 Ft', 103_521],
   ])('elsődleges minta: "%s" → %i', (text, expected) => {
     expect(extractInvoiceAmount(text)).toBe(expected);
   });
@@ -24,6 +29,11 @@ describe('extractInvoiceAmount', () => {
   it('tartalék: kulcsszó nélkül az UTOLSÓ Ft összeget veszi', () => {
     const text = 'Terembérlet 6 alkalom\nEgységár: 17.253 Ft\nBruttó 103.520 Ft';
     expect(extractInvoiceAmount(text)).toBe(103_520);
+  });
+
+  it('tartalék: tizedes összeg, és a felsorolás vesszője nem olvad bele', () => {
+    expect(extractInvoiceAmount('Bruttó 103.520,00 HUF')).toBe(103_520);
+    expect(extractInvoiceAmount('2026.11.30, 103.520 Ft')).toBe(103_520);
   });
 
   it('null, ha nincs összeg a szövegben', () => {
