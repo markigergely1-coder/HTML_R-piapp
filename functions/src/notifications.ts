@@ -25,6 +25,7 @@ import {
   isStaleTokenError,
   countUniqueNames,
 } from './pushLogic';
+import { REGISTRATION_ADMIN_ONLY } from './config';
 
 // ─── Típusok ───
 
@@ -226,6 +227,10 @@ export const tuesdayReminder = onSchedule(
     region: 'europe-west1',
   },
   async () => {
+    if (REGISTRATION_ADMIN_ONLY) {
+      console.log('[tuesdayReminder] Szünetel: jelenleg csak admin rögzíthet jelenlétet');
+      return;
+    }
     const today = todayInHungary();
     const db = getFirestore();
 
@@ -318,7 +323,8 @@ export const onAttendanceFullTeam = onDocumentCreated(
     if (!data) return;
     if (data.status !== 'Yes') return;
     const date = (data.event_date ?? '').toString();
-    if (!date) return;
+    // Utólag felvitt alkalomra (pl. a csütörtöki táblázat-import) nem szólunk
+    if (!date || date < todayInHungary()) return;
 
     const db = getFirestore();
     const yesSnap = await db

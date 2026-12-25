@@ -18,6 +18,9 @@
     type NewAttendanceRow,
   } from '../lib/firestore';
   import { regularPlayers } from '../lib/regulars';
+  import { authState } from '../lib/auth.svelte';
+  import { canRegister } from '../lib/registration';
+  import EmptyState from '../components/EmptyState.svelte';
 
   const MAX_GUESTS = 10;
   /** Ennyit várunk a rendszeres játékosok listájára, mielőtt sima névsort mutatnánk. */
@@ -290,6 +293,17 @@
 <div class="device relative">
   <Header currentPage="admin" />
   
+  {#if authState.loading}
+    <main class="px-5 pt-5">
+      <div class="h-[420px] rounded-[22px] animate-pulse" style="background:var(--line)"></div>
+    </main>
+  {:else if !canRegister()}
+    <main class="px-5 pt-5 pb-12">
+      <EmptyState icon="🔒" title="A regisztráció most szünetel"
+        text="A jelenlétet egyelőre az adminok rögzítik."
+        action={{ label: 'Alkalmak megnyitása', href: '#/' }} />
+    </main>
+  {:else}
   <main id="admin-body">
     <div class="px-5 pt-5 pb-12 lg:px-6 lg:pt-5 space-y-4">
       
@@ -522,6 +536,7 @@
       {/if}
     </div>
   </main>
+  {/if}
 
   <!-- Toast -->
   {#if toast}

@@ -35,6 +35,8 @@ Az emulátoros tesztek egy helyi, eldobható adatbázison futnak (`demo-ropi-tes
   a számla hónapja, push döntés (csendes órák, beállítások), email sablonok.
 - `tests/emulator/rules.test.ts` — minden kollekció × minden szerepkör (vendég, tag, szerkesztő, admin).
 - `tests/emulator/firestore-lib.test.ts` — az app saját adatbázis-függvényei, szerepkörönként.
+- `functions/test/sheetParsing.test.ts`, `tests/emulator/sheet-import.test.ts` — a heti táblázat-import:
+  melyik kedd, névegyeztetés, illetve hogy nem duplikál és nem írja felül az adminok javításait.
 
 ## Élő tesztek az appban
 

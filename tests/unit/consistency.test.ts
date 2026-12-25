@@ -54,6 +54,27 @@ describe('admin / szerkesztő listák szinkronban', () => {
   });
 });
 
+describe('jelenlét rögzítése', () => {
+  it('a felület és a firestore.rules ugyanazoknak engedi', () => {
+    const adminOnlyUi = /REGISTRATION_ADMIN_ONLY = true/.test(read('src/lib/registration.ts'));
+    const adminOnlyRules = /function canRegister\(\) \{\s*return isAdmin\(\);\s*\}/.test(rules);
+    expect(adminOnlyUi).toBe(adminOnlyRules);
+  });
+
+  it('a keddi emlékeztető pontosan addig szünetel, amíg a tagok nem jelentkezhetnek', () => {
+    const adminOnlyUi = /REGISTRATION_ADMIN_ONLY = true/.test(read('src/lib/registration.ts'));
+    const reminderPaused = /REGISTRATION_ADMIN_ONLY: boolean = true/.test(read('functions/src/config.ts'));
+    expect(reminderPaused).toBe(adminOnlyUi);
+  });
+
+  it('minden jelenlét-írás a canRegister() ellenőrzésen megy át', () => {
+    const b = block(rules, /match \/attendance_records\/\{doc\}/, /\n\s*\}/);
+    const writes = b.split('allow ').slice(1).filter((s) => !s.startsWith('read'));
+    expect(writes).toHaveLength(3);
+    for (const w of writes) expect(w).toContain('canRegister()');
+  });
+});
+
 describe('firestore.rules alapellenőrzések', () => {
   it('a pénzügyi kollekciók csak adminnak elérhetők', () => {
     for (const coll of ['invoices', 'settlements', 'revolut_name_mapping', 'app_config']) {

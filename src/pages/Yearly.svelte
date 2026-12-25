@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
   import EmptyState from '../components/EmptyState.svelte';
-  import { authState } from '../lib/auth.svelte';
+  import { canRegister } from '../lib/registration';
   import { getAllAttendanceRecords, type RawAttendance } from '../lib/firestore';
   import { getInitials } from '../lib/avatar';
 
@@ -98,7 +98,7 @@
       <div class="px-5 pt-5 pb-12">
         <EmptyState icon="📊" title="Még nincs rögzített részvétel"
           text="A statisztikák az első rögzített alkalom után jelennek meg."
-          action={authState.isEditor ? { label: 'Jelenlét rögzítése', href: '#/admin' } : undefined} />
+          action={canRegister() ? { label: 'Jelenlét rögzítése', href: '#/admin' } : undefined} />
       </div>
     {:else}
       <div class="px-5 pt-5 pb-12 space-y-4 fade-up">

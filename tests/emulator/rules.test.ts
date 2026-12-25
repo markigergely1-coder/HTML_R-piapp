@@ -46,8 +46,16 @@ describe('attendance_records (jelenlét)', () => {
     await assertSucceeds(getDocs(query(collection(dbFor(env, role), 'attendance_records'), where('event_date', '==', '2026-05-12'))));
   });
 
-  it('bejelentkezés nélkül is lehet jelentkezni (érvényes rekord)', async () => {
-    await assertSucceeds(addDoc(collection(dbFor(env, 'anon'), 'attendance_records'), validAttendance));
+  it.each<Role>(['admin', 'admin2'])('%s rögzíthet, módosíthat és törölhet', async (role) => {
+    await assertSucceeds(addDoc(collection(dbFor(env, role), 'attendance_records'), validAttendance));
+    await assertSucceeds(updateDoc(doc(dbFor(env, role), 'attendance_records/a1'), { status: 'No' }));
+    await assertSucceeds(deleteDoc(doc(dbFor(env, role), 'attendance_records/a1')));
+  });
+
+  it.each<Role>(['anon', 'member', 'editor', 'unverifiedAdmin'])('%s NEM rögzíthet, NEM módosíthat és NEM törölhet', async (role) => {
+    await assertFails(addDoc(collection(dbFor(env, role), 'attendance_records'), validAttendance));
+    await assertFails(updateDoc(doc(dbFor(env, role), 'attendance_records/a1'), { status: 'No' }));
+    await assertFails(deleteDoc(doc(dbFor(env, role), 'attendance_records/a1')));
   });
 
   it.each([
@@ -57,7 +65,7 @@ describe('attendance_records (jelenlét)', () => {
     ['status = No', { ...validAttendance, status: 'No' }],
     ['99 karakteres név', { ...validAttendance, name: 'x'.repeat(99) }],
   ])('érvényes létrehozás: %s', async (_label, data) => {
-    await assertSucceeds(addDoc(collection(dbFor(env, 'member'), 'attendance_records'), data));
+    await assertSucceeds(addDoc(collection(dbFor(env, 'admin'), 'attendance_records'), data));
   });
 
   it.each([
@@ -70,20 +78,20 @@ describe('attendance_records (jelenlét)', () => {
     ['dátum nem string', { ...validAttendance, event_date: 20260512 }],
     ['hiányzó dátum', { name: 'A', status: 'Yes', mode: 'valós' }],
   ])('elutasított létrehozás: %s', async (_label, data) => {
-    await assertFails(addDoc(collection(dbFor(env, 'anon'), 'attendance_records'), data));
+    await assertFails(addDoc(collection(dbFor(env, 'admin'), 'attendance_records'), data));
   });
 
   it('a státusz módosítható (Yes → No)', async () => {
-    await assertSucceeds(updateDoc(doc(dbFor(env, 'anon'), 'attendance_records/a1'), { status: 'No' }));
+    await assertSucceeds(updateDoc(doc(dbFor(env, 'admin'), 'attendance_records/a1'), { status: 'No' }));
   });
 
   it('régi (legacy) rekord státusza is módosítható', async () => {
-    await assertSucceeds(updateDoc(doc(dbFor(env, 'member'), 'attendance_records/legacy1'), { status: 'No' }));
+    await assertSucceeds(updateDoc(doc(dbFor(env, 'admin'), 'attendance_records/legacy1'), { status: 'No' }));
   });
 
   it('mode nélküli régi rekord is módosítható', async () => {
     await seed(env, (db) => setDoc(doc(db, 'attendance_records/old'), { name: 'Ősi', status: 'Yes', event_date: '2023-05-02' }));
-    await assertSucceeds(updateDoc(doc(dbFor(env, 'member'), 'attendance_records/old'), { status: 'No' }));
+    await assertSucceeds(updateDoc(doc(dbFor(env, 'admin'), 'attendance_records/old'), { status: 'No' }));
   });
 
   it('a név NEM módosítható', async () => {
@@ -95,11 +103,7 @@ describe('attendance_records (jelenlét)', () => {
   });
 
   it('módosításnál is érvényes státusz kell', async () => {
-    await assertFails(updateDoc(doc(dbFor(env, 'member'), 'attendance_records/a1'), { status: 'Talán' }));
-  });
-
-  it('JELENLEGI viselkedés: bárki törölhet, bejelentkezés nélkül is (lásd biztonsági javaslat)', async () => {
-    await assertSucceeds(deleteDoc(doc(dbFor(env, 'anon'), 'attendance_records/a1')));
+    await assertFails(updateDoc(doc(dbFor(env, 'admin'), 'attendance_records/a1'), { status: 'Talán' }));
   });
 });
 

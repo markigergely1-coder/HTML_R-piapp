@@ -111,7 +111,7 @@ describe('jelenlét lekérdezések', () => {
 
 // ═════════════════════════════════════════════════════════════════
 describe('Regisztráció oldal — registerAttendees', () => {
-  beforeEach(() => actAs('editor'));
+  beforeEach(() => actAs('admin'));
 
   it('új résztvevőt felvesz', async () => {
     const r = await fs.registerAttendees([{ name: 'Anna', status: 'Yes', event_date: D1 }]);
@@ -166,15 +166,21 @@ describe('Regisztráció oldal — registerAttendees', () => {
     expect(await fs.registerAttendees([])).toEqual({ added: 0, alreadyPresent: 0, clearedDeclines: 0 });
   });
 
-  it('bejelentkezés nélkül is működik (a szabályok engedik)', async () => {
-    actAs('anon');
-    expect((await fs.registerAttendees([{ name: 'Anna', status: 'Yes', event_date: D1 }])).added).toBe(1);
+  it.each<Role>(['anon', 'member', 'editor'])('%s NEM regisztrálhat, NEM jelentkezhet és NEM törölhet', async (role) => {
+    await seedAttendance([att('Béla', 'Yes')]);
+    actAs(role);
+    const denied = { code: 'permission-denied' };
+    await expect(fs.registerAttendees([{ name: 'Anna', status: 'Yes', event_date: D1 }])).rejects.toMatchObject(denied);
+    await expect(fs.upsertSelfRegistration('Anna', D1, 'Yes')).rejects.toMatchObject(denied);
+    await expect(fs.addAttendanceBatch([{ name: 'Anna - Kati', status: 'Yes', event_date: D1 }])).rejects.toMatchObject(denied);
+    await expect(fs.deleteAttendanceForPlayerOnDate('Béla', D1)).rejects.toMatchObject(denied);
+    expect(await fs.getAttendanceForDate(D1)).toEqual(['Béla']);
   });
 });
 
 // ═════════════════════════════════════════════════════════════════
 describe('Alkalmak oldal — deleteAttendanceForPlayerOnDate', () => {
-  beforeEach(() => actAs('editor'));
+  beforeEach(() => actAs('admin'));
 
   it('törli a résztvevőt, a duplikátumokat is', async () => {
     await seedAttendance([att('Anna', 'Yes'), att('Anna', 'Yes'), att('Béla', 'Yes')]);
@@ -202,7 +208,7 @@ describe('Alkalmak oldal — deleteAttendanceForPlayerOnDate', () => {
 
 // ═════════════════════════════════════════════════════════════════
 describe('Jelenlét oldal — upsertSelfRegistration', () => {
-  beforeEach(() => actAs('member'));
+  beforeEach(() => actAs('admin'));
 
   it('új jelentkezést hoz létre', async () => {
     await fs.upsertSelfRegistration('Anna', D1, 'Yes');
@@ -475,7 +481,7 @@ describe('teszt-infrastruktúra', () => {
 // ═════════════════════════════════════════════════════════════════
 describe('régi "X vendége (Y)" vendégrekordok', () => {
   it('egységes néven olvassa, nem duplikálja, és törölni is tudja', async () => {
-    actAs('anon');
+    actAs('admin');
     await seedAttendance([att('Lea vendége (Zoé)', 'Yes')]);
     expect(await fs.getAttendanceForDate(D1)).toEqual(['Lea - Zoé']);
     expect((await fs.getAllAttendanceRecords()).map((r) => r.name)).toEqual(['Lea - Zoé']);

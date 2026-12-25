@@ -5,6 +5,7 @@
   import { authState, signIn } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import { guestAttendanceName } from '../lib/guests';
+  import { canRegister } from '../lib/registration';
   import {
     pastTuesdaysForDisplay,
     generateTuesdayDates,
@@ -424,14 +425,14 @@
         {#if true}
         {@const isGoing = myAttendance.has(nextDate)}
         {@const isDeclined = myDeclined.has(nextDate)}
-        {@const statusText = isGoing ? '✓ Már jelentkeztél' : isDeclined ? '✗ Jelezted, hogy nem tudsz jönni' : 'Még nem jelentkeztél'}
+        {@const statusText = isGoing ? '✓ Már jelentkeztél' : isDeclined ? '✗ Jelezted, hogy nem tudsz jönni' : canRegister() ? 'Még nem jelentkeztél' : 'A jelenlétet most az adminok rögzítik'}
         <section class="fade-up" style="animation-delay:80ms">
           <div class="flex items-end justify-between mb-3">
             <h2 class="text-[20px] font-semibold tracking-tight text-fg-1">Következő alkalom</h2>
             <span class="eyebrow">{nextDate}</span>
           </div>
           <div class="card p-5" style="border-radius:22px">
-            <div class="flex items-center gap-4 mb-4">
+            <div class="flex items-center gap-4">
               <div class="flex flex-col items-center flex-shrink-0" style="min-width:44px">
                 <span class="text-[12px] font-semibold uppercase tracking-widest" style="color:var(--accent-ink)">{formatMonthShortHu(nextDate)}</span>
                 <span class="font-mono-tnum font-bold text-[28px] leading-tight text-fg-1">{dayOf(nextDate)}</span>
@@ -442,7 +443,8 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            {#if canRegister()}
+            <div class="grid grid-cols-2 gap-2 mt-4">
               <button type="button" disabled={saving} onclick={() => handleRegister(nextDate, 'Yes', false)}
                 class="px-4 py-3 rounded-full text-[14px] font-semibold transition-colors {saving ? 'opacity-60 cursor-not-allowed' : ''}"
                 style="{isGoing ? 'background:#047857;color:white;border:1.5px solid #047857' : 'background:color-mix(in oklab,#10b981 12%,transparent);color:var(--accent-ink);border:1.5px solid color-mix(in oklab,#10b981 30%,transparent)'}">
@@ -486,6 +488,7 @@
                 </button>
               </div>
             {/if}
+            {/if}
           </div>
         </section>
         {/if}
@@ -494,14 +497,14 @@
         {#if pastDate}
           {@const wasThere = myAttendance.has(pastDate)}
           {@const wasDeclined = myDeclined.has(pastDate)}
-          {@const statusTextPast = wasThere ? '✓ Voltál ott' : wasDeclined ? '✗ Jelezted, hogy nem voltál ott' : 'Még nem jelezted, ott voltál-e'}
+          {@const statusTextPast = wasThere ? '✓ Voltál ott' : wasDeclined ? '✗ Jelezted, hogy nem voltál ott' : canRegister() ? 'Még nem jelezted, ott voltál-e' : 'Nincs rögzített részvételed'}
           <section class="fade-up" style="animation-delay:120ms">
             <div class="flex items-end justify-between mb-3">
               <h2 class="text-[20px] font-semibold tracking-tight text-fg-1">Múltbeli alkalom</h2>
               <span class="eyebrow">{pastDate}</span>
             </div>
             <div class="card p-5" style="border-radius:22px">
-              <div class="flex items-center gap-4 mb-4">
+              <div class="flex items-center gap-4">
                 <div class="flex flex-col items-center flex-shrink-0" style="min-width:44px">
                   <span class="text-[12px] font-semibold uppercase tracking-widest text-fg-3">{formatMonthShortHu(pastDate)}</span>
                   <span class="font-mono-tnum font-bold text-[28px] leading-tight text-fg-2">{dayOf(pastDate)}</span>
@@ -512,7 +515,8 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-2">
+              {#if canRegister()}
+              <div class="grid grid-cols-2 gap-2 mt-4">
                 <button type="button" disabled={saving} onclick={() => handleRegister(pastDate!, 'Yes', true)}
                   class="px-4 py-3 rounded-full text-[14px] font-semibold transition-colors {saving ? 'opacity-60 cursor-not-allowed' : ''}"
                   style="{wasThere ? 'background:#047857;color:white;border:1.5px solid #047857' : 'background:color-mix(in oklab,#10b981 12%,transparent);color:var(--accent-ink);border:1.5px solid color-mix(in oklab,#10b981 30%,transparent)'}">
@@ -555,6 +559,7 @@
                     {saving ? 'Mentés…' : `Hozzáadás (${pastGuestCount} vendég)`}
                   </button>
                 </div>
+              {/if}
               {/if}
             </div>
           </section>

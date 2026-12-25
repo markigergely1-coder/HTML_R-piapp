@@ -16,6 +16,7 @@
     type Member,
   } from '../lib/firestore';
   import { authState } from '../lib/auth.svelte';
+  import { canRegister } from '../lib/registration';
   import { getInitials } from '../lib/avatar';
   import Header from '../components/Header.svelte';
   import EmptyState from '../components/EmptyState.svelte';
@@ -236,7 +237,7 @@
             {/if}
 
             <!-- Önregisztráció gomb -->
-            {#if !selectedIsCancelled && !isPast && selfMember}
+            {#if canRegister() && !selectedIsCancelled && !isPast && selfMember}
               {#if selfRegistering}
                 <div class="mt-3 flex items-center gap-2 px-3 py-2">
                   <div class="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style="border-color:var(--accent) var(--line) var(--line) var(--line)"></div>
@@ -333,7 +334,7 @@
           <EmptyState icon="🏐"
             title={isPast ? 'Nincs rögzített résztvevő' : 'Még nincs jelentkező'}
             text={formatDateHuLong(selected)}
-            action={authState.isEditor ? { label: 'Résztvevők rögzítése', href: `#/admin?date=${selected}` } : undefined} />
+            action={canRegister() ? { label: 'Résztvevők rögzítése', href: `#/admin?date=${selected}` } : undefined} />
         {:else}
           <!-- Grid -->
           <div class="fade-up" style="animation-delay:80ms">
@@ -341,12 +342,14 @@
               <h2 class="text-[20px] font-semibold tracking-tight text-fg-1">Résztvevők</h2>
               <div class="flex items-center gap-2">
                 <span class="eyebrow">{count} fő</span>
+                {#if canRegister()}
                 <button type="button" onclick={() => editMode = !editMode}
                   class="text-[12px] font-semibold px-2.5 py-1.5 rounded-full"
                   style="background:{editMode ? 'var(--danger)' : 'var(--bg-elev)'};color:{editMode ? '#fff' : 'var(--fg-2)'};border:1px solid {editMode ? 'var(--danger)' : 'var(--line)'};transition:transform 120ms ease,background 180ms ease,color 180ms ease;cursor:pointer;-webkit-tap-highlight-color:rgba(0,0,0,0.08);user-select:none;-webkit-user-select:none"
                   ontouchstart={(e) => e.currentTarget.style.transform='scale(0.9)'} ontouchend={(e) => e.currentTarget.style.transform=''} onmousedown={(e) => e.currentTarget.style.transform='scale(0.9)'} onmouseup={(e) => e.currentTarget.style.transform=''}>
                   {editMode ? '✓ Kész' : '✎ Szerkesztés'}
                 </button>
+                {/if}
               </div>
             </div>
             <div id="attendees-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">

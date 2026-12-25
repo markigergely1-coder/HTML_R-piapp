@@ -25,6 +25,13 @@ service cloud.firestore {
       );
     }
 
+    // Ki írhat jelenlétet? Átmenetileg csak admin (a heti táblázat-import a
+    // Cloud Functionből fut, arra a szabályok nem vonatkoznak).
+    // Szinkronban az src/lib/registration.ts REGISTRATION_ADMIN_ONLY értékével!
+    function canRegister() {
+      return isAdmin();
+    }
+
     function isValidAttendance(data) {
       return (!('mode' in data) || data.mode in ['valós', 'legacy', 'qr'])
         && data.name is string
@@ -39,14 +46,13 @@ service cloud.firestore {
     // látogatók is láthatják.
     match /attendance_records/{doc} {
       allow read: if true;
-      // Kis bizalmi csoport (kis röplabda csapat) — bárki (bejelentkezés nélkül is)
-      // regisztrálhat, módosíthat, törölhet jelenléti rekordot.
       // Alapvető validáció create-nél és update-nél, hogy ne lehessen szemét rekordokat felvinni.
-      allow create: if isValidAttendance(request.resource.data);
-      allow update: if isValidAttendance(request.resource.data)
+      allow create: if canRegister() && isValidAttendance(request.resource.data);
+      allow update: if canRegister()
+        && isValidAttendance(request.resource.data)
         && request.resource.data.name == resource.data.name
         && request.resource.data.event_date == resource.data.event_date;
-      allow delete: if true;
+      allow delete: if canRegister();
     }
     match /cancelled_sessions/{doc} {
       allow read: if true;

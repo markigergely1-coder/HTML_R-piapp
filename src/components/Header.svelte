@@ -1,5 +1,6 @@
 <script lang="ts">
   import { authState, signIn, signOut } from '../lib/auth.svelte';
+  import { canRegister } from '../lib/registration';
   import { getInitials } from '../lib/avatar';
   import { getCurrentTheme, toggleTheme } from '../lib/theme';
 
@@ -21,13 +22,13 @@
     key: PageKey;
     label: string;
     href: string;
-    visibility: 'always' | 'authed' | 'editor' | 'admin' | 'transient';
+    visibility: 'always' | 'authed' | 'editor' | 'admin' | 'transient' | 'registrar';
   }
 
   const TABS: TabDef[] = [
     { key: 'me',          label: 'Jelenlét',    href: '#/me',          visibility: 'authed' },
     { key: 'overview',    label: 'Alkalmak',    href: '#/',            visibility: 'always' },
-    { key: 'admin',       label: 'Regisztráció', href: '#/admin',       visibility: 'always' },
+    { key: 'admin',       label: 'Regisztráció', href: '#/admin',       visibility: 'registrar' },
     { key: 'profile',     label: 'Profil',      href: '#/profile',     visibility: 'transient' },
     { key: 'database',    label: 'Adatbázis',   href: '#/database',    visibility: 'editor' },
     { key: 'yearly',      label: 'Statisztikák',href: '#/yearly',      visibility: 'editor' },
@@ -113,6 +114,7 @@
     if (t.visibility === 'authed') return isLoggedIn;
     if (t.visibility === 'editor') return isEditor;
     if (t.visibility === 'admin') return isAdmin;
+    if (t.visibility === 'registrar') return canRegister();
     return false;
   }));
 

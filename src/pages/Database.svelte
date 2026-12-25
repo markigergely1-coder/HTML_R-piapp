@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
   import EmptyState from '../components/EmptyState.svelte';
-  import { authState } from '../lib/auth.svelte';
+  import { canRegister } from '../lib/registration';
   import { getAllAttendanceRecords, type RawAttendance } from '../lib/firestore';
   import { getInitials } from '../lib/avatar';
   import { formatDateHu } from '../lib/dates';
@@ -363,7 +363,7 @@
               text={recordFilter ? `A „${recordFilter}” keresésre nincs egyezés.` : undefined}
               action={recordFilter
                 ? { label: 'Keresés törlése', onclick: () => { recordFilter = ''; } }
-                : authState.isEditor ? { label: 'Jelenlét rögzítése', href: '#/admin' } : undefined} />
+                : canRegister() ? { label: 'Jelenlét rögzítése', href: '#/admin' } : undefined} />
           {:else}
             <div class="card overflow-hidden fade-up" style="border-radius:22px">
               <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
