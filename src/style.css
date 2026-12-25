@@ -42,12 +42,18 @@
   --hue-ring-2: #f59e0b;    /* amber  — éves cél */
   --hue-ring-3: #0ea5e9;    /* sky    — havi cél */
 
+  /* Asztali ragadós oszlopok távolsága felülről (fejléc + rés) */
+  --rail-top: 110px;
+
   --radius:    22px;
   --radius-sm: 14px;
 
   --shadow-card: 0 1px 0 rgba(20,20,20,0.03), 0 4px 16px -8px rgba(20,20,20,0.08), 0 1px 2px rgba(20,20,20,0.04);
   --shadow-lg:   0 30px 60px -30px rgba(20,20,20,0.25), 0 8px 24px -12px rgba(20,20,20,0.1);
 }
+
+/* Admin: nincs tabsor, a fejléc alacsonyabb */
+:root:has(.has-page-menu) { --rail-top: 82px; }
 
 /* ─── Sötét téma — explicit toggle vagy rendszer-szintű (initial) ─── */
 :root[data-theme="dark"] {
@@ -86,6 +92,9 @@ html, body {
   overflow-x: hidden;
   max-width: 100vw;
 }
+/* A body-n a hidden külön görgető konténert csinálna, és a sticky fejléc
+   elgördülne az oldallal. A clip ugyanúgy levág, de ezt nem okozza. */
+body { overflow-x: clip; }
 
 /* ─── Segédosztályok — szín ─── */
 .text-fg-1  { color: var(--fg-1); }
@@ -205,7 +214,7 @@ html, body {
     margin: 28px auto;
     border-radius: 38px;
     box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
-    overflow: hidden;
+    overflow: clip;
     min-height: calc(100vh - 56px);
   }
 }
@@ -418,6 +427,19 @@ html, body {
     box-shadow: none !important;
     overflow: visible !important;
     margin: 0 auto;
+  }
+}
+/* Asztali oldalsáv: görgetéskor a helyén marad, és ha magasabb az ablaknál,
+   magában görgethető. A 12px-es perem az árnyékoknak és az animációnak kell. */
+@media (min-width: 1024px) {
+  .side-rail {
+    position: sticky;
+    top: calc(var(--rail-top) - 12px);
+    max-height: calc(100vh - var(--rail-top) + 12px);
+    margin: -12px;
+    padding: 12px;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 }
 .hover-bg-accent-light:hover { background-color: color-mix(in oklab, var(--accent) 14%, transparent); } 

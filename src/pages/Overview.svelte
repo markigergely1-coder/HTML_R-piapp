@@ -169,7 +169,7 @@
   
   <div class="lg:grid lg:grid-cols-[300px_1fr_260px] lg:gap-6 lg:p-6 lg:pt-5 lg:items-start">
     <!-- Bal oszlop: Hero -->
-    <div id="hero-wrapper" class="lg:sticky lg:top-[110px]">
+    <div id="hero-wrapper" class="lg:sticky lg:top-[var(--rail-top)]">
       <section class="relative px-5 pt-5 pb-2 fade-up">
         <div class="halo"></div>
         <div class="relative card noise lift overflow-hidden" style="border-radius:28px">
@@ -392,7 +392,7 @@
     </div>
 
     <!-- Jobb oszlop: Rail -->
-    <div class="hidden lg:block lg:sticky lg:top-[110px]">
+    <div class="side-rail hidden lg:block">
       <section class="card overflow-hidden fade-up" style="border-radius:20px">
         <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
           <span class="eyebrow">Alkalmak</span>

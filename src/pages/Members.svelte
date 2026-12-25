@@ -198,7 +198,7 @@
       </div>
     {:else}
       <div class="lg:grid lg:grid-cols-[320px_1fr] lg:gap-6 lg:p-6 lg:pt-5 lg:items-start">
-        <aside class="lg:sticky lg:top-[110px] space-y-3 px-5 pt-5 lg:px-0 lg:pt-0">
+        <aside class="side-rail space-y-3 px-5 pt-5">
           <div class="grid grid-cols-3 gap-2 fade-up">
             {@render statCard('Összes', total, 'red')}
             {@render statCard('Aktív', activeCount, 'emerald')}

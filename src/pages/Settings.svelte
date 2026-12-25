@@ -162,7 +162,7 @@
     {:else}
       <div class="lg:grid lg:grid-cols-[400px_1fr] lg:gap-6 lg:p-6 lg:pt-5 lg:items-start">
         <!-- Új kivétel form -->
-        <aside class="lg:sticky lg:top-[110px] space-y-3 px-5 pt-5 lg:px-0 lg:pt-0">
+        <aside class="side-rail space-y-3 px-5 pt-5">
           <div class="card p-4 fade-up">
             <div class="flex items-center gap-2 mb-3">
               <span class="text-xl">📧</span>

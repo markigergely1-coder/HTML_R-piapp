@@ -191,7 +191,7 @@
       {:else}
       <!-- Main Content -->
       <div class="lg:grid lg:grid-cols-[340px_1fr] lg:gap-6 lg:p-6 lg:pt-5 lg:items-start">
-        <aside class="lg:sticky lg:top-[110px] space-y-3 px-5 pt-5 lg:px-0 lg:pt-0">
+        <aside class="side-rail space-y-3 px-5 pt-5">
           
           <!-- Kapcsolatok -->
           <div class="card p-4 fade-up">
