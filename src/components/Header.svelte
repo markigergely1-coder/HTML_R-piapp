@@ -167,7 +167,7 @@
       {#if !useMenu}
         <div class="flex flex-col leading-none">
           <span class="text-[15px] font-semibold tracking-tight text-fg-1">Röpi</span>
-          <span class="eyebrow text-[9px] mt-0.5">{pageLabel}</span>
+          <span class="eyebrow mt-0.5">{pageLabel}</span>
         </div>
       {/if}
     </a>
@@ -231,7 +231,7 @@
       {:else}
         <div class="flex items-center gap-2 relative">
           <a href="#/me" class="relative no-underline" title="Saját — {authState.user.displayName || authState.user.email || '?'}" aria-label="Saját oldal">
-            <div class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-semibold transition-transform hover:scale-105"
+            <div class="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold transition-transform hover:scale-105"
                  style="background:color-mix(in oklab, var(--accent) 16%, transparent); color:var(--accent-ink)">
               {getInitials(authState.user.displayName || authState.user.email || '?')}
             </div>
@@ -240,7 +240,7 @@
             {/if}
           </a>
           <button onclick={handleSignOut}
-            class="text-[11px] font-medium text-fg-2 hover:text-fg-1 transition-colors">
+            class="text-[12px] font-medium text-fg-2 hover:text-fg-1 transition-colors">
             Kilépés
           </button>
         </div>

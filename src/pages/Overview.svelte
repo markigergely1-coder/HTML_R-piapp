@@ -18,6 +18,7 @@
   import { authState } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import Header from '../components/Header.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
 
   let dates = $state<string[]>(pastTuesdaysForDisplay(9));
   let upcoming = $state(dates[dates.length - 1] ?? '');
@@ -190,9 +191,9 @@
             <div class="flex items-center justify-between mb-3">
               <span class="eyebrow">Kiválasztott alkalom</span>
               {#if selectedIsCancelled}
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(120,120,120,0.14);color:var(--fg-2)">Elmarad</span>
+                <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(120,120,120,0.14);color:var(--fg-2)">Elmarad</span>
               {:else if getRelativeLabel(selected)}
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full" style="background:color-mix(in oklab,var(--accent) 14%,transparent);color:var(--accent-ink)">{getRelativeLabel(selected)}</span>
+                <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full" style="background:color-mix(in oklab,var(--accent) 14%,transparent);color:var(--accent-ink)">{getRelativeLabel(selected)}</span>
               {/if}
             </div>
 
@@ -224,7 +225,7 @@
               
               <div class="mt-4 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
-                     style="background:{statusIsGood ? 'color-mix(in oklab,#10b981 16%,transparent)' : 'color-mix(in oklab,var(--fg-3) 12%,transparent)'};border:1px solid color-mix(in oklab,currentColor 20%,transparent);color:{statusIsGood ? '#047857' : 'var(--fg-2)'}">
+                     style="background:{statusIsGood ? 'color-mix(in oklab,#10b981 16%,transparent)' : 'color-mix(in oklab,var(--fg-3) 12%,transparent)'};border:1px solid color-mix(in oklab,currentColor 20%,transparent);color:{statusIsGood ? 'var(--accent-ink)' : 'var(--fg-2)'}">
                   <span class="font-mono-tnum font-bold text-[18px] num-display">{dataLoaded ? count : '·'}</span>
                 </div>
                 <div class="min-w-0">
@@ -267,7 +268,7 @@
         <section class="px-5 pt-4 pb-1 lg:px-0 lg:pt-0">
           <div class="flex items-end justify-between mb-2">
             <span class="eyebrow">Válassz alkalmat</span>
-            <span class="eyebrow text-[10px]">{dates.length} alkalom</span>
+            <span class="eyebrow">{dates.length} alkalom</span>
           </div>
           <div id="date-scroller" class="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 pb-2 lg:mx-0 lg:px-0">
             {#each dates as date}
@@ -286,7 +287,7 @@
                 {#if isUpcoming && !isCancelled}
                   <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full" style="background:#10b981;box-shadow:0 0 0 2px var(--bg-card)"></span>
                 {/if}
-                <span class="text-[9px] font-semibold uppercase tracking-widest"
+                <span class="text-[11px] font-semibold uppercase tracking-widest"
                       style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-3)'}; {isCancelled ? 'text-decoration:line-through' : ''}">
                   {monthShort}
                 </span>
@@ -294,7 +295,7 @@
                       style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-1)'}; {isCancelled ? 'text-decoration:line-through' : ''}">
                   {d}
                 </span>
-                <span class="text-[10px] mt-0.5 font-mono-tnum"
+                <span class="text-[12px] mt-0.5 font-mono-tnum"
                       style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-3)'}">
                   {isCancelled ? '—' : loaded ? `${c} fő` : '·'}
                 </span>
@@ -329,18 +330,10 @@
           </div>
         {:else if selectedAttendees.length === 0}
           <!-- Empty State -->
-          <div class="fade-up">
-            <div class="card-soft p-8 text-center" style="border-radius:22px">
-              <div class="w-12 h-12 rounded-full mx-auto flex items-center justify-center mb-3"
-                   style="background:color-mix(in oklab,var(--fg-3) 14%,transparent)">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-fg-2">
-                  <circle cx="12" cy="12" r="9"/><path d="M3 12c4.5-1.5 13.5-1.5 18 0M12 3c-2.5 4.5-2.5 13.5 0 18M12 3c2.5 4.5 2.5 13.5 0 18"/>
-                </svg>
-              </div>
-              <p class="text-[15px] font-semibold text-fg-1">{isPast ? 'Nem volt játék' : 'Még nincs jelentkező'}</p>
-              <p class="text-[12px] text-fg-3 mt-1">{formatDateHuLong(selected)}</p>
-            </div>
-          </div>
+          <EmptyState icon="🏐"
+            title={isPast ? 'Nincs rögzített résztvevő' : 'Még nincs jelentkező'}
+            text={formatDateHuLong(selected)}
+            action={authState.isEditor ? { label: 'Résztvevők rögzítése', href: `#/admin?date=${selected}` } : undefined} />
         {:else}
           <!-- Grid -->
           <div class="fade-up" style="animation-delay:80ms">
@@ -349,7 +342,7 @@
               <div class="flex items-center gap-2">
                 <span class="eyebrow">{count} fő</span>
                 <button type="button" onclick={() => editMode = !editMode}
-                  class="text-[11px] font-semibold px-2.5 py-1.5 rounded-full"
+                  class="text-[12px] font-semibold px-2.5 py-1.5 rounded-full"
                   style="background:{editMode ? 'var(--danger)' : 'var(--bg-elev)'};color:{editMode ? '#fff' : 'var(--fg-2)'};border:1px solid {editMode ? 'var(--danger)' : 'var(--line)'};transition:transform 120ms ease,background 180ms ease,color 180ms ease;cursor:pointer;-webkit-tap-highlight-color:rgba(0,0,0,0.08);user-select:none;-webkit-user-select:none"
                   ontouchstart={(e) => e.currentTarget.style.transform='scale(0.9)'} ontouchend={(e) => e.currentTarget.style.transform=''} onmousedown={(e) => e.currentTarget.style.transform='scale(0.9)'} onmouseup={(e) => e.currentTarget.style.transform=''}>
                   {editMode ? '✓ Kész' : '✎ Szerkesztés'}
@@ -367,7 +360,7 @@
                     <span aria-hidden="true"
                       class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-white text-[12px] font-bold shadow-md"
                       style="background:var(--danger);line-height:1">×</span>
-                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[10px]"
+                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px]"
                          style="width:28px;height:28px;flex-shrink:0;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                       {initials}
                     </div>
@@ -377,7 +370,7 @@
                   <a href="#/profile?name={encodeURIComponent(name)}"
                      class="attendee-card card flex items-center gap-2.5 px-3 py-2.5 lift no-underline transition-colors hover:bg-[color:var(--bg-elev)]"
                      style="border-radius:16px;color:inherit;text-decoration:none">
-                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[10px]"
+                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px]"
                          style="width:28px;height:28px;flex-shrink:0;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                       {initials}
                     </div>
@@ -396,7 +389,7 @@
       <section class="card overflow-hidden fade-up" style="border-radius:20px">
         <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
           <span class="eyebrow">Alkalmak</span>
-          <span class="eyebrow text-[10px]">{dates.length}</span>
+          <span class="eyebrow">{dates.length}</span>
         </div>
         <ul>
           {#each dates as date}
@@ -417,7 +410,7 @@
                   <span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)"></span>
                 {/if}
                 <div class="flex flex-col items-center" style="min-width:36px">
-                  <span class="text-[9px] font-semibold uppercase tracking-widest"
+                  <span class="text-[11px] font-semibold uppercase tracking-widest"
                         style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-3)'}; {isCancelled ? 'text-decoration:line-through' : ''}">{monthShort}</span>
                   <span class="font-mono-tnum font-semibold text-[19px] leading-tight"
                         style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-1)'}; {isCancelled ? 'text-decoration:line-through' : ''}">{d}</span>
@@ -428,15 +421,15 @@
                       <span class="w-1.5 h-1.5 rounded-full" style="background:#10b981;flex:none"></span>
                     {/if}
                     {#if !isCancelled && relLabel}
-                      <span class="text-[10px] font-medium" style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-3)'}">{relLabel}</span>
+                      <span class="text-[12px] font-medium" style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-3)'}">{relLabel}</span>
                     {:else}
-                      <span class="text-[10px]" style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-3)'}">{formatDateHuLong(date).split(',')[1]?.trim() ?? ''}</span>
+                      <span class="text-[12px]" style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-3)'}">{formatDateHuLong(date).split(',')[1]?.trim() ?? ''}</span>
                     {/if}
                   </div>
                   {#if isCancelled}
-                    <span class="text-[11px] font-medium" style="color:var(--fg-3); text-decoration:line-through">Elmarad</span>
+                    <span class="text-[12px] font-medium" style="color:var(--fg-3); text-decoration:line-through">Elmarad</span>
                   {:else}
-                    <span class="text-[11px] font-mono-tnum font-medium" style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-2)'}">{loaded ? `${c} fő` : '·'}</span>
+                    <span class="text-[12px] font-mono-tnum font-medium" style="color:{isSelected ? 'var(--accent-ink)' : 'var(--fg-2)'}">{loaded ? `${c} fő` : '·'}</span>
                   {/if}
                 </div>
               </button>

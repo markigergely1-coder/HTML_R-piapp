@@ -56,7 +56,7 @@
     <!-- QR kód kártya -->
     <div class="card p-6 flex flex-col items-center print:border-0 print:shadow-none print:p-2" style="border-radius:24px">
       <div class="text-center mb-4 print:mb-2">
-        <p class="eyebrow text-[10px] print:text-zinc-700">📲 Check-in</p>
+        <p class="eyebrow print:text-zinc-700">📲 Check-in</p>
         <p class="text-[20px] font-bold text-fg-1 mt-1">Olvasd be a kamerával</p>
       </div>
       <div class="bg-white p-2 rounded-2xl" style="border:1px solid var(--line)">
@@ -69,8 +69,8 @@
 
     <!-- Link kártya -->
     <div class="card p-4 print:hidden" style="border-radius:20px">
-      <p class="eyebrow text-[10px] mb-2">Check-in link</p>
-      <div class="rounded-lg px-3 py-2.5 mb-3 break-all font-mono-tnum text-[11px] select-all"
+      <p class="eyebrow mb-2">Check-in link</p>
+      <div class="rounded-lg px-3 py-2.5 mb-3 break-all font-mono-tnum text-[12px] select-all"
            style="background:var(--bg-elev); border:1px solid var(--line); color:var(--fg-2)">
         {CHECKIN_URL}
       </div>

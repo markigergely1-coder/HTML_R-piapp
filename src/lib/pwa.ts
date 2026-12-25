@@ -38,7 +38,7 @@ export function setupPwa(): void {
       <button id="pwa-reload" style="
         background:#ef4444;color:#fff;border:none;
         border-radius:9999px;padding:6px 12px;font-weight:700;
-        font-size:11.5px;cursor:pointer;font-family:inherit">
+        font-size:12px;cursor:pointer;font-family:inherit">
         Frissítés
       </button>
     `;

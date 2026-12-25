@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import { invalidate } from '../lib/cache';
   import { authState, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import {
@@ -116,6 +118,12 @@
       if (toastTimer) clearTimeout(toastTimer);
     };
   });
+
+  function reloadInvoices() {
+    invalidate('invoices');
+    loading = true;
+    void initData();
+  }
 
   async function initData() {
     if (!authState.user || !authState.isAdmin) {
@@ -518,11 +526,9 @@
     {:else if invoices.length === 0}
       <!-- Empty Invoices -->
       <div class="px-5 pt-5 pb-12">
-        <div class="card-soft p-8 text-center" style="border-radius:22px">
-          <div class="text-3xl mb-2">📭</div>
-          <p class="text-[14px] font-semibold text-fg-1">Nincs számla</p>
-          <p class="text-[12px] text-fg-3 mt-1">Először szinkronizáld a számlákat az Adatbázis oldalról.</p>
-        </div>
+        <EmptyState icon="📭" title="Még nincs számla"
+          text="A számlák az emailfiókból maguktól érkeznek, naponta háromszor: 7, 12 és 18 órakor."
+          action={{ label: 'Frissítés', onclick: reloadInvoices }} />
       </div>
     {:else}
       <!-- Main Content -->
@@ -532,7 +538,7 @@
           <div class="card relative p-3.5 overflow-hidden lift">
             <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:color-mix(in oklab,var(--accent) 10%,transparent);filter:blur(8px)"></div>
             <div class="relative flex items-center justify-between mb-2">
-              <span class="eyebrow text-[10px]">Számlák</span>
+              <span class="eyebrow">Számlák</span>
               <span class="w-1.5 h-1.5 rounded-full" style="background:var(--accent)"></span>
             </div>
             <p class="relative font-mono-tnum font-semibold leading-none num-display text-fg-1 text-[24px]">{invoices.length}</p>
@@ -540,7 +546,7 @@
           <div class="card relative p-3.5 overflow-hidden lift">
             <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(14,165,233,0.10);filter:blur(8px)"></div>
             <div class="relative flex items-center justify-between mb-2">
-              <span class="eyebrow text-[10px]">Elszámolás</span>
+              <span class="eyebrow">Elszámolás</span>
               <span class="w-1.5 h-1.5 rounded-full" style="background:#0ea5e9"></span>
             </div>
             <p class="relative font-mono-tnum font-semibold leading-none num-display text-fg-1 text-[24px]">{settlements.length}</p>
@@ -548,7 +554,7 @@
           <div class="card relative p-3.5 overflow-hidden lift">
             <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(16,185,129,0.10);filter:blur(8px)"></div>
             <div class="relative flex items-center justify-between mb-2">
-              <span class="eyebrow text-[10px]">Össz.</span>
+              <span class="eyebrow">Össz.</span>
               <span class="w-1.5 h-1.5 rounded-full" style="background:#10b981"></span>
             </div>
             <p class="relative font-mono-tnum font-semibold leading-none num-display text-fg-1 text-[16px]">{formatHuf(totalAmount)}</p>
@@ -557,7 +563,7 @@
 
         <!-- Invoice kiválasztó + Kalkulálás -->
         <div class="card p-4 fade-up" style="border-radius:18px">
-          <p class="eyebrow text-[10px] mb-2">Hónap kiválasztása</p>
+          <p class="eyebrow mb-2">Hónap kiválasztása</p>
           <select value={selectedInvoiceId} onchange={handleInvoiceChange}
             class="select-native w-full rounded-[10px] border px-3 py-2 text-[13px] font-medium text-fg-1 focus:outline-none"
             style="border-color:var(--line-strong); background:var(--bg-card)">
@@ -579,14 +585,14 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-[13px] font-semibold text-fg-1">+1% banki utalási költség</span>
                 {#if applyBankFee}
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
-                        style="background:rgba(16,185,129,0.14);color:#047857">
+                  <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                        style="background:rgba(16,185,129,0.14);color:var(--accent-ink)">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span>
                     Aktív
                   </span>
                 {/if}
               </div>
-              <p class="text-[11px] text-fg-3 mt-0.5 leading-snug">
+              <p class="text-[12px] text-fg-3 mt-0.5 leading-snug">
                 Automatikusan +1%-ot számol minden ember fizetendő összegére a banki átutalási díjak fedezésére.
               </p>
             </div>
@@ -615,20 +621,20 @@
           <div class="card fade-up overflow-hidden" style="border-radius:20px">
             <div class="px-4 py-3 flex items-center justify-between gap-2" style="border-bottom:1px solid var(--line)">
               <div class="min-w-0 flex-1">
-                <p class="eyebrow text-[10px] mb-0.5">Elszámolás</p>
+                <p class="eyebrow mb-0.5">Elszámolás</p>
                 <p class="text-[15px] font-bold text-fg-1 truncate">{'monthName' in c ? c.year + '. ' + c.monthName : ''}</p>
               </div>
               <div class="flex items-center gap-2 flex-none">
                 {#if loadedFromCache}
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(14,165,233,0.14);color:#0369a1">💾 Mentett</span>
+                  <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(14,165,233,0.14);color:var(--info-ink)">💾 Mentett</span>
                 {:else}
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(16,185,129,0.14);color:#047857">✅ Most kalkulálva</span>
+                  <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(16,185,129,0.14);color:var(--accent-ink)">✅ Most kalkulálva</span>
                 {/if}
                 {#if applyBankFee}
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(245,158,11,0.14);color:#b45309" title="A költségek +1% banki díjjal növelve">🏦 +1% díj</span>
+                  <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(245,158,11,0.14);color:var(--warn-ink)" title="A költségek +1% banki díjjal növelve">🏦 +1% díj</span>
                 {/if}
                 <button onclick={handleDownloadPdf}
-                  class="text-[11.5px] font-semibold px-2.5 py-1 rounded-full transition-colors inline-flex items-center gap-1"
+                  class="text-[12px] font-semibold px-2.5 py-1 rounded-full transition-colors inline-flex items-center gap-1"
                   style="background:color-mix(in oklab,var(--accent) 14%,transparent);color:var(--accent-ink)"
                   title="PDF letöltése">
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -637,8 +643,8 @@
                   PDF
                 </button>
                 <button onclick={handleDownloadExcel}
-                  class="text-[11.5px] font-semibold px-2.5 py-1 rounded-full transition-colors inline-flex items-center gap-1"
-                  style="background:rgba(16,185,129,0.14);color:#047857"
+                  class="text-[12px] font-semibold px-2.5 py-1 rounded-full transition-colors inline-flex items-center gap-1"
+                  style="background:rgba(16,185,129,0.14);color:var(--accent-ink)"
                   title="Excel letöltése">
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M8 2v9M5 8l3 3 3-3M3 13h10"/>
@@ -649,15 +655,15 @@
             </div>
 
             <div class="px-4 pt-3">
-              <p class="eyebrow text-[10px] mb-2">Bontás alkalmanként</p>
+              <p class="eyebrow mb-2">Bontás alkalmanként</p>
               <div class="rounded-lg overflow-hidden" style="border:1px solid var(--line)">
                 <table class="w-full" style="border-collapse:collapse">
                   <thead style="background:var(--bg-elev)">
                     <tr>
-                      <th class="px-3 py-2 text-[10.5px] text-left font-semibold text-fg-3 uppercase tracking-wider">Dátum</th>
-                      <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">Költség / alk.</th>
-                      <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">Létszám</th>
-                      <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">Költség / fő</th>
+                      <th class="px-3 py-2 text-[12px] text-left font-semibold text-fg-3 uppercase tracking-wider">Dátum</th>
+                      <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">Költség / alk.</th>
+                      <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">Létszám</th>
+                      <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">Költség / fő</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -677,14 +683,14 @@
             </div>
 
             <div class="px-4 pt-4 pb-4">
-              <p class="eyebrow text-[10px] mb-2">Személyenkénti összesítő</p>
+              <p class="eyebrow mb-2">Személyenkénti összesítő</p>
               <div class="rounded-lg overflow-hidden" style="border:1px solid var(--line)">
                 <table class="w-full" style="border-collapse:collapse">
                   <thead style="background:var(--bg-elev)">
                     <tr>
-                      <th class="px-3 py-2 text-[10.5px] text-left font-semibold text-fg-3 uppercase tracking-wider">Név</th>
-                      <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">Részvétel</th>
-                      <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">{applyBankFee ? 'Fizetendő (+1%)' : 'Fizetendő'}</th>
+                      <th class="px-3 py-2 text-[12px] text-left font-semibold text-fg-3 uppercase tracking-wider">Név</th>
+                      <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">Részvétel</th>
+                      <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">{applyBankFee ? 'Fizetendő (+1%)' : 'Fizetendő'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -701,9 +707,9 @@
                   {#if c.perPerson.length > 0}
                     <tfoot>
                       <tr style="border-top:2px solid var(--line-strong);background:var(--bg-elev)">
-                        <td class="px-3 py-2 text-[11.5px] font-bold text-fg-1">Összesen</td>
-                        <td class="px-3 py-2 text-[11.5px] text-right font-mono-tnum font-bold text-fg-1">{c.perPerson.reduce((s, p) => s + p.count, 0)}</td>
-                        <td class="px-3 py-2 text-[11.5px] text-right font-mono-tnum font-bold text-fg-1">{formatHuf(totalPaid)}</td>
+                        <td class="px-3 py-2 text-[12px] font-bold text-fg-1">Összesen</td>
+                        <td class="px-3 py-2 text-[12px] text-right font-mono-tnum font-bold text-fg-1">{c.perPerson.reduce((s, p) => s + p.count, 0)}</td>
+                        <td class="px-3 py-2 text-[12px] text-right font-mono-tnum font-bold text-fg-1">{formatHuf(totalPaid)}</td>
                       </tr>
                     </tfoot>
                   {/if}
@@ -745,19 +751,20 @@
                 <span class="text-lg">📧</span>
                 <p class="text-[14px] font-semibold text-fg-1">Email küldés</p>
               </div>
-              <p class="text-[11.5px] text-fg-3">Nincs aktív tag email-címmel ehhez az elszámoláshoz. (A Tagok oldalon vegyél fel embereket email-lel.)</p>
+              <p class="text-[12px] text-fg-3">Nincs aktív tag email-címmel ehhez az elszámoláshoz.
+                <a href="#/members" class="font-semibold" style="color:var(--accent-ink)">Email-címek megadása a Tagok oldalon</a></p>
             </div>
           {:else}
             <div class="card fade-up overflow-hidden" style="border-radius:20px">
               <div class="px-4 py-3 flex items-center justify-between gap-2" style="border-bottom:1px solid var(--line)">
                 <div>
-                  <p class="eyebrow text-[10px] mb-0.5">📧 Email küldés</p>
+                  <p class="eyebrow mb-0.5">📧 Email küldés</p>
                   <p class="text-[13px] font-semibold text-fg-1">{selectedCount} / {emailRecipients.length} tag kijelölve</p>
                 </div>
                 <div class="flex items-center gap-2">
-                  <button onclick={() => emailRecipients.forEach((r) => r.selected = true)} class="text-[11.5px] font-semibold px-2.5 py-1 rounded-full"
+                  <button onclick={() => emailRecipients.forEach((r) => r.selected = true)} class="text-[12px] font-semibold px-2.5 py-1 rounded-full"
                     style="background:var(--bg-elev);color:var(--fg-2)">Mindet</button>
-                  <button onclick={() => emailRecipients.forEach((r) => r.selected = false)} class="text-[11.5px] font-semibold px-2.5 py-1 rounded-full"
+                  <button onclick={() => emailRecipients.forEach((r) => r.selected = false)} class="text-[12px] font-semibold px-2.5 py-1 rounded-full"
                     style="background:var(--bg-elev);color:var(--fg-2)">Egyiket sem</button>
                 </div>
               </div>
@@ -768,16 +775,16 @@
                       style="width:16px;height:16px;accent-color:var(--accent);flex:none;" />
                     <div class="flex-1 min-w-0">
                       <p class="text-[12.5px] font-semibold text-fg-1 truncate">{r.systemName}</p>
-                      <p class="text-[10.5px] text-fg-3 truncate">
+                      <p class="text-[12px] text-fg-3 truncate">
                         {r.email}
                         {#if r.guests.length > 0}
-                          <span class="text-[10.5px] text-fg-3"> · vendég: {r.guests.map((g) => g.name).join(', ')}</span>
+                          <span class="text-[12px] text-fg-3"> · vendég: {r.guests.map((g) => g.name).join(', ')}</span>
                         {/if}
                       </p>
                     </div>
                     <div class="text-right flex-none">
                       <p class="text-[12px] font-mono-tnum font-semibold text-fg-1">{formatHuf(r.amount)}</p>
-                      <p class="text-[10px] text-fg-3 font-mono-tnum">{r.count} alk.</p>
+                      <p class="text-[12px] text-fg-3 font-mono-tnum">{r.count} alk.</p>
                     </div>
                   </li>
                 {/each}
@@ -795,12 +802,12 @@
                   {emailSending ? 'Küldés…' : `📧 Küldés (${selectedCount} fő${emailAdminToggle ? ' + admin' : ''})`}
                 </button>
                 {#if emailResult}
-                  <div class="mt-3 p-2.5 rounded-lg" style="background:{emailResult.failed.length === 0 ? 'rgba(16,185,129,0.10)' : 'rgba(245,158,11,0.10)'};color:{emailResult.failed.length === 0 ? '#047857' : '#92400e'}">
+                  <div class="mt-3 p-2.5 rounded-lg" style="background:{emailResult.failed.length === 0 ? 'rgba(16,185,129,0.10)' : 'rgba(245,158,11,0.10)'};color:{emailResult.failed.length === 0 ? 'var(--accent-ink)' : 'var(--warn-ink)'}">
                     <p class="text-[12px] font-semibold">
                       ✅ {emailResult.sent} email kiküldve{emailResult.adminSent ? ' + admin összesítő' : ''}{emailResult.failed.length > 0 ? ` · ${emailResult.failed.length} sikertelen` : ''}
                     </p>
                     {#if emailResult.failed.length > 0}
-                      <ul class="mt-1 space-y-0.5 text-[10.5px]" style="color:#7f1d1d">
+                      <ul class="mt-1 space-y-0.5 text-[12px]" style="color:#7f1d1d">
                         {#each emailResult.failed as f}
                           <li>• {f.to}: {f.reason}</li>
                         {/each}
@@ -819,7 +826,7 @@
             <span class="text-lg">🔄</span>
             <p class="text-[14px] font-semibold text-fg-1">Összes elszámolás generálása</p>
           </div>
-          <p class="text-[11.5px] text-fg-3 mb-3 leading-relaxed">
+          <p class="text-[12px] text-fg-3 mb-3 leading-relaxed">
             Lefuttatja az elszámolás kalkulációt az ÖSSZES Firestore-ban lévő számlára,
             és menti az eredményt. A profil oldalon ezután pontos éves összegek jelennek meg.
           </p>
@@ -837,8 +844,8 @@
           {#if bulkResult}
             {#if bulkResult.ok.length > 0}
               <div class="mt-3 p-2.5 rounded-lg" style="background:rgba(16,185,129,0.10)">
-                <p class="text-[12px] font-semibold mb-1" style="color:#047857">✅ Sikeresen: {bulkResult.ok.length}/{bulkResult.total}</p>
-                <ul class="text-[11px] space-y-0.5" style="color:#065f46">
+                <p class="text-[12px] font-semibold mb-1" style="color:var(--accent-ink)">✅ Sikeresen: {bulkResult.ok.length}/{bulkResult.total}</p>
+                <ul class="text-[12px] space-y-0.5" style="color:var(--accent-ink)">
                   {#each bulkResult.ok as o}
                     <li>• {o.label} — {o.people} fő, {formatHuf(o.total)}</li>
                   {/each}
@@ -847,8 +854,8 @@
             {/if}
             {#if bulkResult.skipped.length > 0}
               <div class="mt-2 p-2.5 rounded-lg" style="background:rgba(14,165,233,0.10)">
-                <p class="text-[12px] font-semibold mb-1" style="color:#0369a1">⏭️ Kihagyva: {bulkResult.skipped.length}</p>
-                <ul class="text-[11px] space-y-0.5" style="color:#075985">
+                <p class="text-[12px] font-semibold mb-1" style="color:var(--info-ink)">⏭️ Kihagyva: {bulkResult.skipped.length}</p>
+                <ul class="text-[12px] space-y-0.5" style="color:var(--info-ink)">
                   {#each bulkResult.skipped as s}
                     <li>• {s.label}</li>
                   {/each}
@@ -857,8 +864,8 @@
             {/if}
             {#if bulkResult.failed.length > 0}
               <div class="mt-2 p-2.5 rounded-lg" style="background:rgba(239,68,68,0.10)">
-                <p class="text-[12px] font-semibold mb-1" style="color:#b91c1c">⚠️ Sikertelen: {bulkResult.failed.length}</p>
-                <ul class="text-[11px] space-y-0.5" style="color:#7f1d1d">
+                <p class="text-[12px] font-semibold mb-1" style="color:var(--danger-ink)">⚠️ Sikertelen: {bulkResult.failed.length}</p>
+                <ul class="text-[12px] space-y-0.5" style="color:#7f1d1d">
                   {#each bulkResult.failed as f}
                     <li>• {f.label}: {f.reason}</li>
                   {/each}
@@ -874,7 +881,7 @@
   <!-- Toast -->
   {#if toast}
     <div class="fixed left-1/2 -translate-x-1/2 bottom-6 z-50 px-4 py-2.5 rounded-full text-[12.5px] font-semibold shadow-lg fade-up"
-         style="background:{toast.kind === 'success' ? 'rgba(16,185,129,0.14)' : toast.kind === 'error' ? 'rgba(239,68,68,0.14)' : 'rgba(14,165,233,0.14)'};color:{toast.kind === 'success' ? '#047857' : toast.kind === 'error' ? '#b91c1c' : '#0369a1'};max-width:90vw">
+         style="background:{toast.kind === 'success' ? 'rgba(16,185,129,0.14)' : toast.kind === 'error' ? 'rgba(239,68,68,0.14)' : 'rgba(14,165,233,0.14)'};color:{toast.kind === 'success' ? 'var(--accent-ink)' : toast.kind === 'error' ? 'var(--danger-ink)' : 'var(--info-ink)'};max-width:90vw">
       {toast.msg}
     </div>
   {/if}

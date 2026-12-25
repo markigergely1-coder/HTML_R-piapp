@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import { authState } from '../lib/auth.svelte';
   import { getAllAttendanceRecords, type RawAttendance } from '../lib/firestore';
   import { getInitials } from '../lib/avatar';
   import { formatDateHu } from '../lib/dates';
@@ -166,7 +168,7 @@
               <div class="card relative p-3.5 overflow-hidden lift">
                 <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:{stat.tint};filter:blur(8px)"></div>
                 <div class="relative flex items-center justify-between mb-2">
-                  <span class="eyebrow text-[10px]">{stat.label}</span>
+                  <span class="eyebrow">{stat.label}</span>
                   <span class="w-1.5 h-1.5 rounded-full" style="background:{stat.dot}"></span>
                 </div>
                 <p class="relative font-mono-tnum font-semibold text-[24px] leading-none num-display text-fg-1">{stat.val}</p>
@@ -177,21 +179,21 @@
           <!-- Team Stats -->
           {#if totalSessions > 0}
             <div class="card p-4 fade-up" style="border-radius:22px">
-              <p class="eyebrow text-[10px] mb-3">Csapat összesítő</p>
+              <p class="eyebrow mb-3">Csapat összesítő</p>
               <div class="flex gap-4">
                 <div class="flex-1 min-w-0">
-                  <p class="eyebrow text-[9px] mb-1">Összes alkalom</p>
+                  <p class="eyebrow mb-1">Összes alkalom</p>
                   <p class="font-mono-tnum font-semibold text-[20px] leading-none num-display text-fg-1">{totalSessions}</p>
                 </div>
                 <div class="flex-1 min-w-0">
-                  <p class="eyebrow text-[9px] mb-1">Átlag létszám</p>
+                  <p class="eyebrow mb-1">Átlag létszám</p>
                   <p class="font-mono-tnum font-semibold text-[20px] leading-none num-display text-fg-1">{avgAttendees}</p>
-                  <p class="text-[10px] text-fg-3 mt-0.5">fő / alkalom</p>
+                  <p class="text-[12px] text-fg-3 mt-0.5">fő / alkalom</p>
                 </div>
                 <div class="flex-1 min-w-0">
-                  <p class="eyebrow text-[9px] mb-1">Legaktívabb hó</p>
+                  <p class="eyebrow mb-1">Legaktívabb hó</p>
                   <p class="font-mono-tnum font-semibold text-[20px] leading-none num-display text-fg-1">{topYearMonthInfo.label}</p>
-                  <p class="text-[10px] text-fg-3 mt-0.5">{topYearMonthInfo.count} alkalom</p>
+                  <p class="text-[12px] text-fg-3 mt-0.5">{topYearMonthInfo.count} alkalom</p>
                 </div>
               </div>
             </div>
@@ -202,7 +204,7 @@
             <div class="card overflow-hidden fade-up" style="border-radius:22px">
               <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
                 <div>
-                  <p class="eyebrow text-[10px] mb-1">Statisztikák</p>
+                  <p class="eyebrow mb-1">Statisztikák</p>
                   <p class="text-[15px] font-semibold text-fg-1">Részvételi diagramok</p>
                 </div>
                 <select class="select-native rounded-[12px] border px-3 py-1.5 text-[12px] font-medium text-fg-1 focus:outline-none"
@@ -216,16 +218,16 @@
               <div class="p-4 space-y-5">
                 <!-- Havi chart -->
                 <div>
-                  <p class="eyebrow text-[10px] mb-3">Havi részvétel — {chartYear}</p>
+                  <p class="eyebrow mb-3">Havi részvétel — {chartYear}</p>
                   <div class="flex items-end gap-1" style="min-height:112px">
                     {#each monthlyData.byMonth as v, i}
                       {@const h = v > 0 ? Math.max(4, Math.round((v / monthlyData.max) * 80)) : 4}
                       {@const isCurrent = chartYear === new Date().getFullYear() && i === new Date().getMonth()}
                       {@const cls = v === 0 ? 'bar-empty' : isCurrent ? 'bar-brand' : 'bar-emerald'}
                       <div class="flex-1 flex flex-col items-center gap-1 min-w-0">
-                        <span class="text-[9px] font-mono-tnum {v === 0 ? 'text-fg-3 opacity-50' : 'font-semibold text-fg-1'}">{v || '·'}</span>
+                        <span class="text-[11px] font-mono-tnum {v === 0 ? 'text-fg-3 opacity-50' : 'font-semibold text-fg-1'}">{v || '·'}</span>
                         <div class="bar-fill w-full max-w-[18px] rounded-t-[5px] {cls}" style="height:{h}px;animation-delay:{i*35}ms"></div>
-                        <span class="text-[9px] text-fg-3">{MONTH_SHORT[i]}</span>
+                        <span class="text-[11px] text-fg-3">{MONTH_SHORT[i]}</span>
                       </div>
                     {/each}
                   </div>
@@ -234,17 +236,17 @@
                 <!-- Éves chart -->
                 {#if yearlyData.years.length > 0}
                   <div style="border-top:1px solid var(--line);padding-top:16px">
-                    <p class="eyebrow text-[10px] mb-3">Éves trend — alkalmak száma</p>
+                    <p class="eyebrow mb-3">Éves trend — alkalmak száma</p>
                     <div class="flex items-end gap-2" style="min-height:112px">
                       {#each yearlyData.years as y, i}
                         {@const v = yearlyData.counts[i]}
                         {@const h = Math.max(4, Math.round((v / yearlyData.max) * 80))}
                         {@const isCurrent = y === new Date().getFullYear()}
                         <div class="flex-1 flex flex-col items-center gap-1.5 min-w-0">
-                          <span class="text-[9px] font-mono-tnum {isCurrent ? 'font-semibold text-fg-1' : 'text-fg-2'}">{v}</span>
+                          <span class="text-[11px] font-mono-tnum {isCurrent ? 'font-semibold text-fg-1' : 'text-fg-2'}">{v}</span>
                           <div class="bar-fill w-full max-w-[32px] rounded-t-[6px] {isCurrent ? 'bar-brand' : ''}"
                                style="height:{h}px;animation-delay:{i*60}ms;{isCurrent ? '' : 'background:color-mix(in oklab,var(--line-strong) 70%,transparent)'}"></div>
-                          <span class="text-[9px] font-mono-tnum {isCurrent ? 'font-semibold text-fg-1' : 'text-fg-3'}">{y}</span>
+                          <span class="text-[11px] font-mono-tnum {isCurrent ? 'font-semibold text-fg-1' : 'text-fg-3'}">{y}</span>
                         </div>
                       {/each}
                     </div>
@@ -254,13 +256,13 @@
                 <!-- Top 5 -->
                 {#if top5Players.length > 0}
                   <div style="border-top:1px solid var(--line);padding-top:16px">
-                    <p class="eyebrow text-[10px] mb-3">Top 5 legaktívabb</p>
+                    <p class="eyebrow mb-3">Top 5 legaktívabb</p>
                     {#each top5Players as p, i}
                       {@const hue = avatarHue(p.name)}
                       {@const initials = getInitials(p.name)}
                       <div class="flex items-center gap-2.5 {i > 0 ? 'mt-2' : ''}">
-                        <span class="text-[11px] font-mono-tnum text-fg-3 w-4 text-right">{i + 1}</span>
-                        <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[9px]"
+                        <span class="text-[12px] font-mono-tnum text-fg-3 w-4 text-right">{i + 1}</span>
+                        <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[11px]"
                              style="width:24px;height:24px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                           {initials}
                         </div>
@@ -278,7 +280,7 @@
           <div class="card overflow-hidden fade-up" style="border-radius:22px">
             <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
               <div>
-                <p class="eyebrow text-[10px] mb-1">Ranglista</p>
+                <p class="eyebrow mb-1">Ranglista</p>
                 <p class="text-[15px] font-semibold text-fg-1">Top részvevők</p>
               </div>
               <select class="select-native rounded-[12px] border px-3 py-1.5 text-[12px] font-medium text-fg-1 focus:outline-none"
@@ -290,7 +292,7 @@
               </select>
             </div>
             {#if ranking.length === 0}
-              <div class="p-8 text-center text-[13px] text-fg-3">Nincs adat ehhez az évhez.</div>
+              <div class="p-8 text-center text-[13px] text-fg-3">{yearFilter === 'all' ? 'Még nincs rögzített részvétel.' : 'Nincs adat ehhez az évhez.'}</div>
             {:else}
               {@const maxCount = ranking[0]?.count ?? 1}
               {@const medals = ['🥇', '🥈', '🥉']}
@@ -304,7 +306,7 @@
                     <div class="w-6 text-center text-[12px] font-bold" style="color:{isTop ? 'var(--fg-1)' : 'var(--fg-3)'}">
                       {isTop ? medals[i] : (i + 1)}
                     </div>
-                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[10px]"
+                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px]"
                          style="width:28px;height:28px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                       {initials}
                     </div>
@@ -319,7 +321,7 @@
                 {/each}
               </ul>
               {#if ranking.length > 20}
-                <div class="px-4 py-2 text-[11px] text-fg-3 text-center" style="border-top:1px solid var(--line)">+{ranking.length - 20} további játékos</div>
+                <div class="px-4 py-2 text-[12px] text-fg-3 text-center" style="border-top:1px solid var(--line)">+{ranking.length - 20} további játékos</div>
               {/if}
             {/if}
           </div>
@@ -336,16 +338,16 @@
               <input type="search" placeholder="Keresés név vagy dátum alapján…" bind:value={recordFilter}
                 class="flex-1 bg-transparent text-[13.5px] text-fg-1 placeholder-fg-3 focus:outline-none py-1.5" />
               {#if recordFilter}
-                <button onclick={() => recordFilter = ''} class="text-[11px] font-semibold transition-colors" style="color:var(--accent)">Töröl</button>
+                <button onclick={() => recordFilter = ''} class="text-[12px] font-semibold transition-colors" style="color:var(--accent)">Töröl</button>
               {/if}
             </div>
             <div class="flex items-center gap-2">
-              <span class="eyebrow text-[10px]">Rendezés:</span>
-              <button onclick={() => recordSort = 'date_desc'} class="px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors"
+              <span class="eyebrow">Rendezés:</span>
+              <button onclick={() => recordSort = 'date_desc'} class="px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors"
                 style="background:{recordSort === 'date_desc' ? 'color-mix(in oklab,var(--accent) 14%,transparent)' : 'var(--bg-elev)'};color:{recordSort === 'date_desc' ? 'var(--accent-ink)' : 'var(--fg-2)'}">Legújabb</button>
-              <button onclick={() => recordSort = 'date_asc'} class="px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors"
+              <button onclick={() => recordSort = 'date_asc'} class="px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors"
                 style="background:{recordSort === 'date_asc' ? 'color-mix(in oklab,var(--accent) 14%,transparent)' : 'var(--bg-elev)'};color:{recordSort === 'date_asc' ? 'var(--accent-ink)' : 'var(--fg-2)'}">Legrégebbi</button>
-              <button onclick={() => recordSort = 'name'} class="px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors"
+              <button onclick={() => recordSort = 'name'} class="px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors"
                 style="background:{recordSort === 'name' ? 'color-mix(in oklab,var(--accent) 14%,transparent)' : 'var(--bg-elev)'};color:{recordSort === 'name' ? 'var(--accent-ink)' : 'var(--fg-2)'}">Név</button>
             </div>
           </div>
@@ -355,32 +357,35 @@
           {@const MAX = 200}
           {@const rows = filteredRecords.slice(0, MAX)}
           {#if filteredRecords.length === 0}
-            <div class="card-soft p-8 text-center fade-up" style="border-radius:22px">
-              <div class="text-3xl mb-2">{recordFilter ? '🔍' : '📭'}</div>
-              <p class="text-[14px] font-semibold text-fg-1">{recordFilter ? 'Nincs találat' : 'Nincs rekord'}</p>
-            </div>
+            <EmptyState
+              icon={recordFilter ? '🔍' : '📭'}
+              title={recordFilter ? 'Nincs találat' : 'Még nincs rögzített részvétel'}
+              text={recordFilter ? `A „${recordFilter}” keresésre nincs egyezés.` : undefined}
+              action={recordFilter
+                ? { label: 'Keresés törlése', onclick: () => { recordFilter = ''; } }
+                : authState.isEditor ? { label: 'Jelenlét rögzítése', href: '#/admin' } : undefined} />
           {:else}
             <div class="card overflow-hidden fade-up" style="border-radius:22px">
               <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
-                <span class="eyebrow text-[10px]">Rekordok</span>
-                <span class="text-[11px] font-mono-tnum text-fg-3">{filteredRecords.length}{filteredRecords.length > MAX ? ` (első ${MAX})` : ''}</span>
+                <span class="eyebrow">Rekordok</span>
+                <span class="text-[12px] font-mono-tnum text-fg-3">{filteredRecords.length}{filteredRecords.length > MAX ? ` (első ${MAX})` : ''}</span>
               </div>
               <ul>
                 {#each rows as r, i}
                   {@const hue = avatarHue(r.name)}
                   {@const initials = getInitials(r.name)}
                   {@const yesBg = r.status === 'Yes' ? 'rgba(16,185,129,0.14)' : 'rgba(160,160,160,0.14)'}
-                  {@const yesColor = r.status === 'Yes' ? '#047857' : '#737373'}
+                  {@const yesColor = r.status === 'Yes' ? 'var(--accent-ink)' : 'var(--fg-3)'}
                   <li class="flex items-center gap-3 px-3.5 py-2.5" style="{i > 0 ? 'border-top:1px solid var(--line)' : ''}">
-                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[10px]"
+                    <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px]"
                          style="width:28px;height:28px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                       {initials}
                     </div>
                     <div class="flex-1 min-w-0">
                       <p class="text-[12.5px] font-semibold text-fg-1 truncate">{r.name}</p>
-                      <p class="text-[10.5px] text-fg-3 font-mono-tnum">{r.event_date ? formatDateHu(r.event_date) : '—'}{r.mode === 'legacy' ? ' · legacy' : r.mode === 'teszt' ? ' · teszt' : ''}</p>
+                      <p class="text-[12px] text-fg-3 font-mono-tnum">{r.event_date ? formatDateHu(r.event_date) : '—'}{r.mode === 'legacy' ? ' · legacy' : r.mode === 'teszt' ? ' · teszt' : ''}</p>
                     </div>
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:{yesBg};color:{yesColor}">
+                    <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full" style="background:{yesBg};color:{yesColor}">
                       {r.status || '—'}
                     </span>
                   </li>

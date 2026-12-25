@@ -13,11 +13,16 @@
     registerAttendees,
     getAllAttendanceRecords,
     getAllMembers,
+    getAttendeesByDates,
     type RawAttendance,
     type NewAttendanceRow,
   } from '../lib/firestore';
+  import { regularPlayers } from '../lib/regulars';
 
   const MAX_GUESTS = 10;
+  /** Ennyit várunk a rendszeres játékosok listájára, mielőtt sima névsort mutatnánk. */
+  const LIST_WAIT_MS = 2500;
+  const STEP_LABEL = { 1: 'Jelenlét', 2: 'Vendégek', 3: 'Mentés' } as const;
 
   interface AdminEntry {
     present: boolean;
@@ -27,8 +32,8 @@
 
   // State
   let step = $state<1 | 2 | 3>(1);
-  let dates = $state<string[]>(pastTuesdaysForDisplay(9));
-  let selectedDate = $state<string>(pastTuesdaysForDisplay(9)[pastTuesdaysForDisplay(9).length - 1] ?? '');
+  const dates = pastTuesdaysForDisplay(9);
+  let selectedDate = $state<string>(initialDate());
   let dateMenuOpen = $state(false);
   let toast = $state<{ kind: 'success' | 'error'; msg: string } | null>(null);
   let saving = $state(false);
@@ -51,13 +56,31 @@
   let presentCount = $derived(Object.values(entries).filter((e) => e.present).length);
   let totalGuestCount = $derived(Object.values(entries).filter((e) => e.present).reduce((s, e) => s + e.guestCount, 0));
   let step1Valid = $derived(presentCount > 0);
+
+  // Vendég nélkül nincs mit elnevezni, ezért a 2. lépés kimarad
+  const steps = $derived<(1 | 2 | 3)[]>(totalGuestCount > 0 ? [1, 2, 3] : [1, 3]);
+
+  // Gyakran járók elöl. Betöltés után nem rendezzük át, hogy ne csússzon el a
+  // lista az ujj alatt.
+  let listReady = $state(false);
+  let regulars = $state<string[]>([]);
+  const others = $derived(nameList.filter((n) => !regulars.includes(n)));
+
+  const rowsToSave = $derived(buildRows());
+  const unnamedGuestCount = $derived(presentCount + totalGuestCount - rowsToSave.length);
   
   let sortedDates = $derived([...dates].sort((a, b) => b.localeCompare(a)));
+
+  /** Az Alkalmak oldalról érkezve (#/admin?date=…) az ott kiválasztott nap. */
+  function initialDate(): string {
+    const fromLink = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('date');
+    return fromLink && dates.includes(fromLink) ? fromLink : dates[dates.length - 1] ?? '';
+  }
 
   // Setup
   onMount(() => {
     // Tagok aszinkron betöltése Firestore-ból és összefésülése a névlistával (duplikációk nélkül)
-    getAllMembers().then((members) => {
+    const membersLoaded = getAllMembers().then((members) => {
       const existingLower = new Set(nameList.map((n) => n.toLowerCase().trim()));
       const toAdd: string[] = [];
       for (const m of members) {
@@ -83,6 +106,14 @@
       }
     }).catch(() => {
       // offline vagy hiba esetén marad a hardcodolt MAIN_NAME_LIST
+    });
+
+    let recent = new Map<string, string[]>();
+    const recentLoaded = getAttendeesByDates(dates).then((m) => { recent = m; }).catch(() => {});
+    const timeout = new Promise((resolve) => setTimeout(resolve, LIST_WAIT_MS));
+    void Promise.race([Promise.all([membersLoaded, recentLoaded]), timeout]).then(() => {
+      regulars = regularPlayers(recent, nameList);
+      listReady = true;
     });
 
     // Handle outside click for datepicker
@@ -163,22 +194,37 @@
     }
   }
 
+  /** A mentendő sorok. A név nélküli vendég kimarad, mert nincs kihez kötni. */
+  function buildRows(): NewAttendanceRow[] {
+    const rows: NewAttendanceRow[] = [];
+    for (const name of nameList) {
+      const e = entries[name];
+      if (!e || !e.present) continue;
+      rows.push({ name, status: 'Yes', event_date: selectedDate, mode: 'valós' });
+      for (let i = 0; i < e.guestCount; i++) {
+        const gName = (e.guestNames[i] ?? '').trim();
+        if (gName) {
+          rows.push({ name: `${name} - ${gName}`, status: 'Yes', event_date: selectedDate, mode: 'valós' });
+        }
+      }
+    }
+    return rows;
+  }
+
+  function goTo(next: 1 | 2 | 3) {
+    step = next;
+    if (next === 2) void ensureHistoricalLoaded();
+    window.scrollTo(0, 0);
+  }
+
+  const nextStep = () => goTo(steps[steps.indexOf(step) + 1] ?? 3);
+  const prevStep = () => goTo(steps[steps.indexOf(step) - 1] ?? 1);
+
   async function handleSave() {
     if (saving) return;
     saving = true;
     try {
-      const rows: NewAttendanceRow[] = [];
-      for (const name of nameList) {
-        const e = entries[name];
-        if (!e || !e.present) continue;
-        rows.push({ name, status: 'Yes', event_date: selectedDate, mode: 'valós' });
-        for (let i = 0; i < e.guestCount; i++) {
-          const gName = (e.guestNames[i] ?? '').trim();
-          if (gName) {
-            rows.push({ name: `${name} - ${gName}`, status: 'Yes', event_date: selectedDate, mode: 'valós' });
-          }
-        }
-      }
+      const rows = buildRows();
       const res = await registerAttendees(rows);
       const parts = [`✓ ${res.added} új jelenlét mentve`];
       if (res.alreadyPresent > 0) parts.push(`${res.alreadyPresent} már szerepelt`);
@@ -186,7 +232,7 @@
       showToast('success', parts.join(' · '));
       
       // Reset
-      step = 1;
+      goTo(1);
       for (const key in entries) {
         entries[key].present = false;
         entries[key].guestCount = 0;
@@ -249,15 +295,15 @@
       
       <!-- Step Bar -->
       <div class="card flex items-center justify-between p-3 fade-up" style="border-radius:18px">
-        {#each [{n:1, label:'Jelenlét'}, {n:2, label:'Vendégek'}, {n:3, label:'Mentés'}] as s, i}
-          <div class="flex items-center flex-1 {i < 2 ? 'gap-2' : ''}">
+        {#each steps as n, i}
+          <div class="flex items-center gap-2 {i < steps.length - 1 ? 'flex-1' : 'flex-none'}" aria-current={step === n ? 'step' : undefined}>
             <div class="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold flex-shrink-0"
-                 style="background:{step >= s.n ? 'var(--accent)' : 'var(--bg-elev)'};color:{step >= s.n ? 'white' : 'var(--fg-3)'}">
-              {s.n}
+                 style="background:{step >= n ? 'var(--accent)' : 'var(--bg-elev)'};color:{step >= n ? 'white' : 'var(--fg-3)'}">
+              {i + 1}
             </div>
-            <span class="text-[12px] font-medium" style="color:{step === s.n ? 'var(--fg-1)' : 'var(--fg-3)'}">{s.label}</span>
-            {#if i < 2}
-              <div class="flex-1 h-[2px]" style="background:{step > s.n ? 'var(--accent)' : 'var(--line)'}"></div>
+            <span class="text-[12px] font-medium" style="color:{step === n ? 'var(--fg-1)' : 'var(--fg-3)'}">{STEP_LABEL[n]}</span>
+            {#if i < steps.length - 1}
+              <div class="flex-1 h-[2px] mr-2" style="background:{step > n ? 'var(--accent)' : 'var(--line)'}"></div>
             {/if}
           </div>
         {/each}
@@ -273,7 +319,7 @@
             <div class="rounded-xl flex items-center justify-center flex-shrink-0"
                  style="width:42px;height:42px;background:color-mix(in oklab, var(--accent) 14%, transparent)">
               <div class="flex flex-col items-center leading-none">
-                <span class="text-[7px] font-bold uppercase tracking-widest" style="color:var(--accent-ink)">{formatMonthShortHu(selectedDate)}</span>
+                <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--accent-ink)">{formatMonthShortHu(selectedDate)}</span>
                 <span class="font-mono-tnum font-bold text-[16px] mt-0.5" style="color:var(--accent-ink)">{dayOf(selectedDate)}</span>
               </div>
             </div>
@@ -282,9 +328,9 @@
               {#if true}
               {@const relLabel = relativeLabel(selectedDate)}
               {#if relLabel}
-                <p class="text-[11px] font-medium mt-0.5" style="color:var(--accent-ink)">{relLabel}</p>
+                <p class="text-[12px] font-medium mt-0.5" style="color:var(--accent-ink)">{relLabel}</p>
               {:else}
-                <p class="text-[11px] text-fg-3 mt-0.5">Válassz másikat ha kell</p>
+                <p class="text-[12px] text-fg-3 mt-0.5">Válassz másikat ha kell</p>
               {/if}
               {/if}
             </div>
@@ -307,17 +353,17 @@
                   class="w-full flex items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover-bg-accent-light"
                   style="{isSel ? 'background:var(--accent);' : ''}color:{isSel ? '#fff' : 'inherit'};{isSel ? '' : 'border-top:1px solid var(--line);'}">
                   <div class="flex flex-col items-center flex-shrink-0" style="min-width:34px">
-                    <span class="text-[9px] font-semibold uppercase tracking-widest"
+                    <span class="text-[11px] font-semibold uppercase tracking-widest"
                           style="color:{isSel ? 'rgba(255,255,255,0.85)' : 'var(--fg-3)'}">{formatMonthShortHu(d)}</span>
                     <span class="font-mono-tnum font-semibold text-[19px] leading-tight"
                           style="color:{isSel ? '#fff' : 'var(--fg-1)'}">{dayOf(d)}</span>
                   </div>
                   <div class="flex-1 min-w-0">
                     <p class="text-[12.5px] font-semibold leading-tight" style="color:{isSel ? '#fff' : 'var(--fg-1)'}">{weekday}</p>
-                    <p class="text-[10.5px] font-mono-tnum mt-0.5" style="color:{isSel ? 'rgba(255,255,255,0.75)' : 'var(--fg-3)'}">{yearPart}</p>
+                    <p class="text-[12px] font-mono-tnum mt-0.5" style="color:{isSel ? 'rgba(255,255,255,0.75)' : 'var(--fg-3)'}">{yearPart}</p>
                   </div>
                   {#if rel}
-                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                    <span class="text-[12px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0"
                           style="background:{isSel ? 'rgba(255,255,255,0.18)' : 'color-mix(in oklab,var(--accent) 14%,transparent)'};color:{isSel ? '#fff' : 'var(--accent-ink)'}">{rel}</span>
                   {/if}
                   {#if isSel}
@@ -329,64 +375,19 @@
           {/if}
         </div>
 
-        <!-- Statisztika -->
-        <div class="grid grid-cols-2 gap-2 fade-up">
-          <div class="card p-3.5">
-            <p class="eyebrow text-[10px] mb-1">Jelen</p>
-            <p class="font-mono-tnum font-semibold text-[24px] leading-none text-fg-1 num-display">{presentCount}</p>
-          </div>
-          <div class="card p-3.5">
-            <p class="eyebrow text-[10px] mb-1">Vendégek</p>
-            <p class="font-mono-tnum font-semibold text-[24px] leading-none text-fg-1 num-display">{totalGuestCount}</p>
-          </div>
-        </div>
-
         <!-- Tagok -->
-        <div class="card overflow-hidden fade-up" style="border-radius:22px">
-          <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
-            <span class="eyebrow">Tagok</span>
-            <span class="eyebrow">Plusz ember</span>
+        {#if listReady}
+          <div class="card overflow-hidden fade-up" style="border-radius:22px">
+            {#if regulars.length > 0}
+              {@render group('Gyakran jönnek', regulars, true)}
+              {@render group('Többiek', others, false)}
+            {:else}
+              {@render group('Tagok', nameList, true)}
+            {/if}
           </div>
-          <ul>
-            {#each nameList as name}
-              {@const entry = entries[name] ?? { present: false, guestCount: 0, guestNames: [] }}
-              {@const hue = avatarHue(name)}
-              {@const initials = nameInitials(name)}
-              <li class="flex items-center gap-3 px-4 py-2.5" style="border-top:1px solid var(--line)">
-                <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
-                  <input type="checkbox" checked={entry.present} onchange={(e) => togglePresent(name, e.currentTarget.checked)} class="w-4 h-4 rounded flex-shrink-0" style="accent-color:var(--accent)" />
-                  <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[10px]"
-                       style="width:30px;height:30px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
-                    {initials}
-                  </div>
-                  <span class="text-[13px] font-medium text-fg-1 truncate">{name}</span>
-                </label>
-                
-                <div class="admin-guest-stepper inline-flex items-center select-none {entry.guestCount > 0 ? 'is-active' : ''}"
-                     style="{entry.present ? '' : 'opacity:0.4;filter:saturate(0);transition:all 0.2s'}">
-                  <button type="button" aria-label="Vendég csökkentése" class="stepper-btn {entry.guestCount <= 0 ? 'is-disabled' : ''}" disabled={entry.guestCount <= 0} onclick={() => applyGuestCount(name, entry.guestCount - 1)}>
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M4 8h8"/>
-                    </svg>
-                  </button>
-                  <div class="stepper-num font-mono-tnum num-display">{entry.guestCount}</div>
-                  <button type="button" aria-label="Vendég növelése" class="stepper-btn {entry.guestCount >= MAX_GUESTS ? 'is-disabled' : ''}" disabled={entry.guestCount >= MAX_GUESTS} onclick={() => applyGuestCount(name, entry.guestCount + 1)}>
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M4 8h8M8 4v8"/>
-                    </svg>
-                  </button>
-                </div>
-              </li>
-            {/each}
-          </ul>
-        </div>
-
-        <div class="flex justify-end gap-2 fade-up">
-          <button class="px-5 py-2.5 rounded-full text-white text-[13px] font-semibold shadow-sm transition-opacity {step1Valid ? '' : 'opacity-50 cursor-not-allowed'}"
-            style="background:var(--accent)" disabled={!step1Valid} onclick={() => { step = 2; ensureHistoricalLoaded(); }}>
-            Tovább →
-          </button>
-        </div>
+        {:else}
+          <div class="h-[420px] rounded-[22px] animate-pulse" style="background:var(--line)"></div>
+        {/if}
 
       {:else if step === 2}
         <!-- Step 2: Vendégek nevei -->
@@ -407,7 +408,7 @@
               {@const initials = nameInitials(host)}
               <div class="card p-4 fade-up">
                 <div class="flex items-center gap-2.5 mb-3">
-                  <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[10px]"
+                  <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px]"
                        style="width:28px;height:28px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                     {initials}
                   </div>
@@ -420,7 +421,7 @@
                     {@const sel = inHistory ? current : current ? '__custom' : ''}
                     <div class="space-y-1.5">
                       <label class="block">
-                        <span class="text-[10px] font-semibold text-fg-3 uppercase tracking-wider">{i + 1}. vendég</span>
+                        <span class="text-[12px] font-semibold text-fg-3 uppercase tracking-wider">{i + 1}. vendég</span>
                         <select class="select-native mt-1 w-full rounded-[10px] border px-2.5 py-2 text-[13px] focus:outline-none"
                           style="border-color:var(--line-strong);background:var(--bg-card)"
                           value={sel} onchange={(e) => {
@@ -451,24 +452,21 @@
           </div>
         {/if}
 
-        <div class="flex justify-between gap-2 fade-up">
-          <button class="px-5 py-2.5 rounded-full text-[13px] font-semibold transition-colors" style="background:var(--bg-elev);color:var(--fg-2)" onclick={() => step = 1}>
-            ← Vissza
-          </button>
-          <button class="px-5 py-2.5 rounded-full text-white text-[13px] font-semibold shadow-sm" style="background:var(--accent)" onclick={() => step = 3}>
-            Tovább →
-          </button>
-        </div>
-
       {:else if step === 3}
         <!-- Step 3: Mentés -->
         {@const presentList = nameList.filter((n) => entries[n]?.present)}
         <div class="card p-4 fade-up">
-          <p class="eyebrow text-[10px] mb-1">Dátum</p>
+          <p class="eyebrow mb-1">Dátum</p>
           <p class="text-[16px] font-semibold text-fg-1">{formatDateHuLong(selectedDate)}</p>
           <p class="text-[12px] text-fg-3 mt-2">
-            <span class="font-mono-tnum font-semibold text-fg-1">{presentCount + totalGuestCount}</span> rekord kerül mentésre
+            <span class="font-mono-tnum font-semibold text-fg-1">{rowsToSave.length}</span> rekord kerül mentésre
           </p>
+          {#if unnamedGuestCount > 0}
+            <p class="text-[13px] font-medium mt-2" style="color:var(--warn-ink)">
+              {unnamedGuestCount} vendégnek nincs neve, ezért ő nem kerül mentésre.
+              <button type="button" class="font-semibold underline underline-offset-2" onclick={prevStep}>Név megadása</button>
+            </p>
+          {/if}
         </div>
 
         <div class="card overflow-hidden fade-up" style="border-radius:22px">
@@ -483,7 +481,7 @@
               {@const validGuests = entry.guestNames.slice(0, entry.guestCount).filter(g => g.trim())}
               <li class="px-4 py-2.5" style="border-top:1px solid var(--line)">
                 <div class="flex items-center gap-2.5">
-                  <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[10px]"
+                  <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px]"
                        style="width:28px;height:28px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                     {initials}
                   </div>
@@ -500,25 +498,116 @@
             {/each}
           </ul>
         </div>
-
-        <div class="flex justify-between gap-2 fade-up">
-          <button class="px-5 py-2.5 rounded-full text-[13px] font-semibold transition-colors {saving ? 'opacity-50 cursor-not-allowed' : ''}" style="background:var(--bg-elev);color:var(--fg-2)" disabled={saving} onclick={() => step = 2}>
-            ← Vissza
-          </button>
-          <button class="px-5 py-2.5 rounded-full text-white text-[13px] font-semibold shadow-sm transition-opacity {saving ? 'opacity-60 cursor-not-allowed' : ''}" style="background:var(--accent)" disabled={saving} onclick={handleSave}>
-            {saving ? 'Mentés…' : '💾 Mentés'}
-          </button>
-        </div>
       {/if}
       
+    </div>
+
+    <!-- Mindig látszó alsó sáv: hány fő van bejelölve, és a következő lépés -->
+    <div class="action-bar">
+      {#if step > 1}
+        <button type="button" class="bar-btn" disabled={saving} onclick={prevStep}>Vissza</button>
+      {/if}
+      <p class="flex-1 min-w-0 text-[14px] leading-tight text-fg-1" aria-live="polite">
+        {#if presentCount > 0}
+          <strong class="font-semibold whitespace-nowrap">{presentCount} fő</strong>
+          {#if totalGuestCount > 0}<span class="whitespace-nowrap">+ {totalGuestCount} vendég</span>{/if}
+        {:else}
+          <span class="text-fg-3">Jelöld be, ki volt ott</span>
+        {/if}
+      </p>
+      {#if step === 3}
+        <button type="button" class="bar-btn bar-btn-main" disabled={saving} onclick={handleSave}>{saving ? 'Mentés…' : 'Mentés'}</button>
+      {:else}
+        <button type="button" class="bar-btn bar-btn-main" disabled={!step1Valid} onclick={nextStep}>Tovább</button>
+      {/if}
     </div>
   </main>
 
   <!-- Toast -->
   {#if toast}
     <div class="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full shadow-lg text-[12.5px] font-semibold fade-up transition-all"
-      style="bottom:24px; {toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:#047857' : 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)'}">
+      style="bottom:calc(88px + env(safe-area-inset-bottom)); {toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:var(--accent-ink)' : 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)'}">
       {toast.msg}
     </div>
   {/if}
 </div>
+
+{#snippet group(title: string, names: string[], first: boolean)}
+  <div class="px-4 py-3 flex items-center justify-between" style={first ? '' : 'border-top:1px solid var(--line);background:var(--bg-elev)'}>
+    <h2 class="eyebrow">{title}</h2>
+    {#if first}<span class="eyebrow">Plusz ember</span>{/if}
+  </div>
+  <ul>
+    {#each names as name (name)}
+      {@const entry = entries[name] ?? { present: false, guestCount: 0, guestNames: [] }}
+      {@const hue = avatarHue(name)}
+      {@const initials = nameInitials(name)}
+      <li class="flex items-center gap-3 px-4 py-2.5" style="border-top:1px solid var(--line)">
+        <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+          <input type="checkbox" checked={entry.present} onchange={(e) => togglePresent(name, e.currentTarget.checked)} class="w-5 h-5 rounded flex-shrink-0" style="accent-color:var(--accent)" />
+          <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px]"
+               style="width:30px;height:30px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
+            {initials}
+          </div>
+          <span class="min-w-0 text-[14px] leading-tight font-medium text-fg-1 break-words">{name}</span>
+        </label>
+        
+        <div class="admin-guest-stepper inline-flex items-center select-none {entry.guestCount > 0 ? 'is-active' : ''}"
+             style="{entry.present ? '' : 'opacity:0.4;filter:saturate(0);transition:all 0.2s'}">
+          <button type="button" aria-label="Vendég csökkentése" class="stepper-btn {entry.guestCount <= 0 ? 'is-disabled' : ''}" disabled={entry.guestCount <= 0} onclick={() => applyGuestCount(name, entry.guestCount - 1)}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 8h8"/>
+            </svg>
+          </button>
+          <div class="stepper-num font-mono-tnum num-display">{entry.guestCount}</div>
+          <button type="button" aria-label="Vendég növelése" class="stepper-btn {entry.guestCount >= MAX_GUESTS ? 'is-disabled' : ''}" disabled={entry.guestCount >= MAX_GUESTS} onclick={() => applyGuestCount(name, entry.guestCount + 1)}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 8h8M8 4v8"/>
+            </svg>
+          </button>
+        </div>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+<style>
+  /* Rövid tartalomnál is a képernyő alján legyen a sáv (a --rail-top a fejléc + rés) */
+  #admin-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: calc(100dvh - var(--rail-top) + 15px);
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #admin-body { min-height: calc(100dvh - var(--rail-top) - 41px); }
+  }
+
+  .action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg-card);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -8px 24px -16px rgba(20, 20, 20, 0.25);
+  }
+  .bar-btn {
+    flex: none;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-elev);
+    color: var(--fg-1);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .bar-btn-main { padding: 0 26px; border-color: var(--accent); background: var(--accent); color: #fff; }
+  .bar-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .bar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>

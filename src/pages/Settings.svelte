@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
+  import { askConfirm, deleteWithUndo, flushPendingDelete } from '../lib/dialogs.svelte';
   import { authState, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import { formatDateHuLong, todayInHungary } from '../lib/dates';
@@ -91,6 +92,7 @@
     if (cancelled.some((c) => c.date === d)) return showToast('error', 'Ez a dátum már szerepel.');
 
     try {
+      await flushPendingDelete();
       await addCancelledSession(d, newReason);
       void logEvent('info', 'Cancelled session added', { date: d, reason: newReason });
       cancelled = await getCancelledSessionsWithIds();
@@ -102,15 +104,22 @@
   }
 
   async function handleDeleteCancel(item: CancelledSessionWithId) {
-    if (!confirm(`Biztosan törlöd?\n\n${formatDateHuLong(item.date)}`)) return;
-    try {
-      await deleteCancelledSession(item.id);
-      void logEvent('warn', 'Cancelled session deleted', { date: item.date });
-      cancelled = cancelled.filter((x) => x.id !== item.id);
-      showToast('success', '🗑️ Törölve');
-    } catch (e) {
-      showToast('error', `Hiba: ${String(e)}`);
-    }
+    const ok = await askConfirm({
+      title: 'Törlöd ezt a lemondást?',
+      text: `${formatDateHuLong(item.date)}: az edzés újra megtartottnak számít.`,
+      confirmLabel: 'Törlés',
+    });
+    if (!ok) return;
+    const index = cancelled.findIndex((x) => x.id === item.id);
+    cancelled = cancelled.filter((x) => x.id !== item.id);
+    deleteWithUndo({
+      message: 'Lemondás törölve',
+      commit: async () => {
+        await deleteCancelledSession(item.id);
+        void logEvent('warn', 'Cancelled session deleted', { date: item.date });
+      },
+      restore: () => { cancelled = [...cancelled.slice(0, index), item, ...cancelled.slice(index)]; },
+    });
   }
 
   function handleSignIn() {
@@ -167,20 +176,20 @@
             <div class="flex items-center gap-2 mb-3">
               <span class="text-xl">📧</span>
               <div>
-                <p class="eyebrow text-[10px]">Email</p>
+                <p class="eyebrow">Email</p>
                 <p class="text-[15px] font-semibold text-fg-1">Email beállítások</p>
               </div>
             </div>
             <div class="space-y-2.5">
               <label class="block">
-                <span class="text-[10px] font-semibold text-fg-3 block mb-1">Feladó neve</span>
+                <span class="text-[12px] font-semibold text-fg-3 block mb-1">Feladó neve</span>
                 <input type="text" bind:value={appConfig.senderName}
                   placeholder="pl. Röpi Edzés"
                   class="w-full rounded-[12px] border px-3 py-2.5 text-[14px] text-fg-1 placeholder-fg-3 focus:outline-none"
                   style="border-color:var(--line-strong); background:var(--bg-card)" />
               </label>
               <label class="block">
-                <span class="text-[10px] font-semibold text-fg-3 block mb-1">Email lábléc</span>
+                <span class="text-[12px] font-semibold text-fg-3 block mb-1">Email lábléc</span>
                 <textarea rows="3" bind:value={appConfig.emailFooter}
                   placeholder="pl. Kérdés esetén írj vissza erre az emailre."
                   class="w-full rounded-[12px] border px-3 py-2.5 text-[14px] text-fg-1 placeholder-fg-3 focus:outline-none resize-none"
@@ -199,22 +208,22 @@
             <div class="flex items-center gap-2 mb-3">
               <span class="text-xl">📅</span>
               <div>
-                <p class="eyebrow text-[10px]">Új kivétel</p>
+                <p class="eyebrow">Új kivétel</p>
                 <p class="text-[15px] font-semibold text-fg-1">Lemondott edzés</p>
               </div>
             </div>
             <div class="space-y-2.5">
               <label class="block">
-                <span class="text-[10px] font-semibold text-fg-3 block mb-1">Dátum</span>
+                <span class="text-[12px] font-semibold text-fg-3 block mb-1">Dátum</span>
                 <input type="date" bind:value={newDate}
                   class="w-full rounded-[12px] border px-3 py-2.5 text-[14px] text-fg-1 focus:outline-none"
                   style="border-color:var(--line-strong); background:var(--bg-card)" />
                 {#if !isTuesday}
-                  <p class="text-[11px] mt-1" style="color:#d97706">⚠️ Ez nem keddi nap</p>
+                  <p class="text-[12px] mt-1" style="color:var(--warn-ink)">⚠️ Ez nem keddi nap</p>
                 {/if}
               </label>
               <label class="block">
-                <span class="text-[10px] font-semibold text-fg-3 block mb-1">Indok (opcionális)</span>
+                <span class="text-[12px] font-semibold text-fg-3 block mb-1">Indok (opcionális)</span>
                 <input type="text" bind:value={newReason} placeholder="pl. Ünnepnap"
                   class="w-full rounded-[12px] border px-3 py-2.5 text-[14px] text-fg-1 placeholder-fg-3 focus:outline-none"
                   style="border-color:var(--line-strong); background:var(--bg-card)" />
@@ -240,7 +249,7 @@
             <div class="card overflow-hidden fade-up" style="border-radius:22px">
               <div class="px-4 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
                 <span class="eyebrow">Lemondott edzések</span>
-                <span class="text-[11px] font-mono-tnum text-fg-3">{cancelled.length}</span>
+                <span class="text-[12px] font-mono-tnum text-fg-3">{cancelled.length}</span>
               </div>
               <ul>
                 {#each cancelled as c, i}
@@ -252,7 +261,7 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-[13.5px] font-semibold text-fg-1 truncate">{formatDateHuLong(c.date)}</p>
                       {#if c.reason}
-                        <p class="text-[11.5px] text-fg-3 truncate">{c.reason}</p>
+                        <p class="text-[12px] text-fg-3 truncate">{c.reason}</p>
                       {/if}
                     </div>
                     <button onclick={() => handleDeleteCancel(c)}
@@ -275,7 +284,7 @@
   <!-- Toast -->
   {#if toast}
     <div class="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full shadow-lg text-[12.5px] font-semibold fade-up"
-      style="bottom:24px;{toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:#047857' : 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)'}">
+      style="bottom:24px;{toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:var(--accent-ink)' : 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)'}">
       {toast.msg}
     </div>
   {/if}

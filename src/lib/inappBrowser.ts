@@ -95,16 +95,16 @@ export function maybeShowInAppBanner(): void {
       <div style="font-size:20px;line-height:1">⚠️</div>
       <div style="flex:1;min-width:0">
         <p style="font-size:13.5px;font-weight:600;margin:0 0 4px 0">${escapeHtml(det.source ?? 'in-app browser')} — bejelentkezés nem fog működni</p>
-        <p style="font-size:11.5px;line-height:1.45;margin:0 0 6px 0;opacity:0.92">${helpStep}</p>
+        <p style="font-size:12px;line-height:1.45;margin:0 0 6px 0;opacity:0.92">${helpStep}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button id="inapp-copy" style="
             background:rgba(255,255,255,0.18);color:#fff;border:none;
-            border-radius:9999px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer">
+            border-radius:9999px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer">
             📋 Link másolása
           </button>
           <a id="inapp-open" href="${escapeAttr(url)}" target="_blank" rel="noopener" style="
             background:rgba(255,255,255,0.18);color:#fff;text-decoration:none;
-            border-radius:9999px;padding:5px 10px;font-size:11.5px;font-weight:600">
+            border-radius:9999px;padding:5px 10px;font-size:12px;font-weight:600">
             🌐 Megnyitás kívül
           </a>
         </div>

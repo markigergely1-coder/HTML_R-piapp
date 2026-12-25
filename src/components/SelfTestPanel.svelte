@@ -64,9 +64,9 @@
   }
 
   const STYLE = {
-    pass: { icon: '✓', bg: 'color-mix(in oklab,#10b981 14%,transparent)', fg: '#047857' },
+    pass: { icon: '✓', bg: 'color-mix(in oklab,#10b981 14%,transparent)', fg: 'var(--accent-ink)' },
     fail: { icon: '✗', bg: 'color-mix(in oklab,var(--danger) 14%,transparent)', fg: 'var(--danger)' },
-    skip: { icon: '–', bg: 'color-mix(in oklab,#f59e0b 14%,transparent)', fg: '#b45309' },
+    skip: { icon: '–', bg: 'color-mix(in oklab,#f59e0b 14%,transparent)', fg: 'var(--warn-ink)' },
     running: { icon: '…', bg: 'color-mix(in oklab,var(--accent) 14%,transparent)', fg: 'var(--accent-ink)' },
     idle: { icon: '·', bg: 'var(--bg-elev)', fg: 'var(--fg-3)' },
   } as const;
@@ -77,7 +77,7 @@
   <section class="card p-4 fade-up" style="border-radius:22px">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <p class="eyebrow text-[10px]">Ön-teszt</p>
+        <p class="eyebrow">Ön-teszt</p>
         <p class="text-[17px] font-semibold text-fg-1">Az app élő ellenőrzése</p>
         <p class="text-[12px] text-fg-3 mt-0.5">
           {autoTests.length} automatikus + {TESTS.length - autoTests.length} kézi teszt. Az adatokon nem változtat.
@@ -125,7 +125,7 @@
           <div class="px-4 py-2.5 flex items-center justify-between gap-2" style="border-bottom:1px solid var(--line)">
             <span class="eyebrow">{g.group}</span>
             <button type="button" onclick={() => runMany(g.tests.filter((t) => !t.manual))} disabled={running}
-              class="text-[11px] font-semibold px-2.5 py-1 rounded-full {running ? 'opacity-50' : ''}"
+              class="text-[12px] font-semibold px-2.5 py-1 rounded-full {running ? 'opacity-50' : ''}"
               style="background:var(--bg-elev);color:var(--fg-2)">▶ Csoport</button>
           </div>
           <ul>
@@ -138,19 +138,19 @@
                 <div class="flex-1 min-w-0">
                   <p class="text-[13px] font-semibold text-fg-1">
                     {t.name}
-                    {#if t.manual}<span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:color-mix(in oklab,#f59e0b 16%,transparent);color:#b45309">kézi · valódi küldés</span>{/if}
+                    {#if t.manual}<span class="ml-1 text-[12px] font-semibold px-1.5 py-0.5 rounded" style="background:color-mix(in oklab,#f59e0b 16%,transparent);color:var(--warn-ink)">kézi · valódi küldés</span>{/if}
                   </p>
-                  <p class="text-[11.5px] text-fg-3 leading-snug">{t.description}</p>
+                  <p class="text-[12px] text-fg-3 leading-snug">{t.description}</p>
                   {#if r?.detail}
-                    <p class="text-[11.5px] mt-1 font-mono-tnum break-words" style="color:{r.status === 'fail' ? 'var(--danger)' : r.status === 'skip' ? '#b45309' : 'var(--fg-2)'}">{r.detail}</p>
+                    <p class="text-[12px] mt-1 font-mono-tnum break-words" style="color:{r.status === 'fail' ? 'var(--danger)' : r.status === 'skip' ? 'var(--warn-ink)' : 'var(--fg-2)'}">{r.detail}</p>
                   {/if}
                 </div>
                 <div class="flex flex-col items-end gap-1 flex-shrink-0">
                   <button type="button" onclick={() => runOne(t)} disabled={running || r?.status === 'running'}
-                    class="text-[11px] font-semibold px-2.5 py-1 rounded-full"
-                    style="background:{t.manual ? 'color-mix(in oklab,#f59e0b 14%,transparent)' : 'color-mix(in oklab,var(--accent) 14%,transparent)'};color:{t.manual ? '#b45309' : 'var(--accent-ink)'}"
+                    class="text-[12px] font-semibold px-2.5 py-1 rounded-full"
+                    style="background:{t.manual ? 'color-mix(in oklab,#f59e0b 14%,transparent)' : 'color-mix(in oklab,var(--accent) 14%,transparent)'};color:{t.manual ? 'var(--warn-ink)' : 'var(--accent-ink)'}"
                     aria-label="{t.name} futtatása">▶</button>
-                  {#if r?.ms !== undefined}<span class="text-[10px] text-fg-3 font-mono-tnum">{r.ms} ms</span>{/if}
+                  {#if r?.ms !== undefined}<span class="text-[12px] text-fg-3 font-mono-tnum">{r.ms} ms</span>{/if}
                 </div>
               </li>
             {/each}

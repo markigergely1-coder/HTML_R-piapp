@@ -91,7 +91,7 @@ function createBanner(onInstallClick: () => void): HTMLDivElement {
       <div style="font-size:13px; font-weight:700; color:var(--fg-1); line-height:1.2;">
         Röpi App telepítése
       </div>
-      <div style="font-size:11px; color:var(--fg-3); margin-top:2px; line-height:1.3;">
+      <div style="font-size:12px; color:var(--fg-3); margin-top:2px; line-height:1.3;">
         Gyorsabb indulás, offline mód
       </div>
     </div>
@@ -227,7 +227,7 @@ function showIosGuide(): void {
         display:flex; align-items:center; gap:8px;
       ">
         <span style="font-size:16px;">💡</span>
-        <span style="font-size:11px; color:var(--fg-2); line-height:1.4;">
+        <span style="font-size:12px; color:var(--fg-2); line-height:1.4;">
           Ezután a Röpi App ikonként jelenik meg a kezdőképernyőn, mint egy igazi app!
         </span>
       </div>
@@ -282,12 +282,12 @@ function iosStep(num: number, icon: string, title: string, subtitle: string): st
         <div style="font-size:13px; font-weight:600; color:var(--fg-1); line-height:1.3;">
           <span style="
             display:inline-flex; align-items:center; justify-content:center;
-            width:18px; height:18px; border-radius:50%; font-size:10px; font-weight:800;
+            width:18px; height:18px; border-radius:50%; font-size:11px; font-weight:800;
             background:var(--accent); color:#fff; margin-right:6px; vertical-align:middle;
           ">${num}</span>
           ${title}
         </div>
-        <div style="font-size:11px; color:var(--fg-3); margin-top:2px; line-height:1.3;">
+        <div style="font-size:12px; color:var(--fg-3); margin-top:2px; line-height:1.3;">
           ${subtitle}
         </div>
       </div>

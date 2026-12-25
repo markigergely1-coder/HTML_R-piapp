@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
   import { authState, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import {
@@ -231,10 +232,10 @@
 
   function statusBadge(status: PaymentMatchResult['status']) {
     const map = {
-      paid:      { text: '✅ Fizetett',           bg: 'rgba(16,185,129,0.14)', color: '#047857' },
-      overpaid:  { text: '✅ Többet fizetett',    bg: 'rgba(16,185,129,0.14)', color: '#047857' },
-      underpaid: { text: '⚠️ Kevesebbet',         bg: 'rgba(245,158,11,0.14)', color: '#92400e' },
-      unpaid:    { text: '❌ Nem fizetett',       bg: 'rgba(239,68,68,0.12)',  color: '#b91c1c' },
+      paid:      { text: '✅ Fizetett',           bg: 'rgba(16,185,129,0.14)', color: 'var(--accent-ink)' },
+      overpaid:  { text: '✅ Többet fizetett',    bg: 'rgba(16,185,129,0.14)', color: 'var(--accent-ink)' },
+      underpaid: { text: '⚠️ Kevesebbet',         bg: 'rgba(245,158,11,0.14)', color: 'var(--warn-ink)' },
+      unpaid:    { text: '❌ Nem fizetett',       bg: 'rgba(239,68,68,0.12)',  color: 'var(--danger-ink)' },
     };
     return map[status];
   }
@@ -284,20 +285,16 @@
     {:else if settlements.length === 0}
       <!-- Empty Settlements -->
       <div class="px-5 pt-5 pb-12">
-        <div class="card-soft p-8 text-center" style="border-radius:22px">
-          <div class="text-3xl mb-2">📭</div>
-          <p class="text-[14px] font-semibold text-fg-1">Nincs mentett elszámolás</p>
-          <p class="text-[12px] text-fg-3 mt-1 max-w-[280px] mx-auto">
-            Először futtasd le az elszámolást a <strong>Havi Elszámolás</strong> oldalon.
-          </p>
-        </div>
+        <EmptyState icon="📭" title="Nincs mentett elszámolás"
+          text="A befizetéseket egy kiszámolt hónaphoz lehet párosítani."
+          action={{ label: 'Elszámolás megnyitása', href: '#/accounting' }} />
       </div>
     {:else}
       <!-- Main Content -->
       <div class="px-5 pt-5 pb-12 lg:px-6 lg:pt-5 space-y-4">
         <!-- Hónap kiválasztó -->
         <div class="card p-4 fade-up" style="border-radius:18px">
-          <p class="eyebrow text-[10px] mb-2">Elszámolási hónap</p>
+          <p class="eyebrow mb-2">Elszámolási hónap</p>
           <select value={selectedKey} onchange={handleMonthChange}
             class="select-native w-full rounded-[10px] border px-3 py-2 text-[13px] font-medium text-fg-1 focus:outline-none"
             style="border-color:var(--line-strong); background:var(--bg-card)">
@@ -308,7 +305,7 @@
             {/each}
           </select>
           {#if loadedSettlement}
-            <p class="text-[11px] text-fg-3 mt-2">{loadedSettlement.perPerson.length} fő, összesen {formatHuf(loadedSettlement.perPerson.reduce((s, p) => s + p.amount, 0))}</p>
+            <p class="text-[12px] text-fg-3 mt-2">{loadedSettlement.perPerson.length} fő, összesen {formatHuf(loadedSettlement.perPerson.reduce((s, p) => s + p.amount, 0))}</p>
           {/if}
         </div>
 
@@ -330,33 +327,33 @@
           <div class="space-y-4 fade-up">
             <!-- File upload -->
             <div class="card p-4" style="border-radius:18px">
-              <p class="eyebrow text-[10px] mb-3">Revolut CSV feltöltés</p>
+              <p class="eyebrow mb-3">Revolut CSV feltöltés</p>
               <label class="block w-full p-6 rounded-xl border-2 border-dashed cursor-pointer text-center hover:bg-[color:var(--bg-elev)] transition-colors"
                 style="border-color:var(--line-strong)">
                 {#if csvName}
                   <div>
                     <p class="text-[14px] font-semibold text-fg-1 mb-1">✅ {csvName}</p>
-                    <p class="text-[11.5px] text-fg-3">{csvTransactions.length} bejövő átutalás</p>
-                    <p class="text-[10px] text-fg-3 mt-2">Klikk másik fájl választásához</p>
+                    <p class="text-[12px] text-fg-3">{csvTransactions.length} bejövő átutalás</p>
+                    <p class="text-[12px] text-fg-3 mt-2">Klikk másik fájl választásához</p>
                   </div>
                 {:else}
                   <div>
                     <p class="text-2xl mb-1">📤</p>
                     <p class="text-[13.5px] font-semibold text-fg-1">Húzd ide vagy klikkelj</p>
-                    <p class="text-[11px] text-fg-3 mt-1">Revolut CSV kivonat</p>
+                    <p class="text-[12px] text-fg-3 mt-1">Revolut CSV kivonat</p>
                   </div>
                 {/if}
                 <input type="file" accept=".csv,text/csv" class="hidden" onchange={handleCsvUpload} />
               </label>
               
               {#if csvParseError}
-                <div class="mt-3 p-2.5 rounded-lg" style="background:rgba(239,68,68,0.10);color:#b91c1c">
+                <div class="mt-3 p-2.5 rounded-lg" style="background:rgba(239,68,68,0.10);color:var(--danger-ink)">
                   <p class="text-[12px] font-semibold">❌ {csvParseError}</p>
                 </div>
               {/if}
               
               {#if !csvName && !csvParseError}
-                <div class="mt-3 p-3 rounded-lg text-[11.5px] leading-relaxed" style="background:rgba(14,165,233,0.08);color:#075985">
+                <div class="mt-3 p-3 rounded-lg text-[12px] leading-relaxed" style="background:rgba(14,165,233,0.08);color:var(--info-ink)">
                   <p class="font-semibold mb-1">💡 Hogyan exportáld:</p>
                   <ol class="list-decimal list-inside space-y-0.5">
                     <li>Revolut app → fiókod → Kimutatások / Statements</li>
@@ -372,51 +369,51 @@
               <div class="grid grid-cols-3 gap-2">
                 <div class="card relative p-3.5 overflow-hidden lift">
                   <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(16,185,129,0.12);filter:blur(8px)"></div>
-                  <p class="relative eyebrow text-[10px] mb-1">✅ Fizetett</p>
-                  <p class="relative font-mono-tnum font-semibold text-[22px] leading-none num-display" style="color:#047857">{paidCount}</p>
+                  <p class="relative eyebrow mb-1">✅ Fizetett</p>
+                  <p class="relative font-mono-tnum font-semibold text-[22px] leading-none num-display" style="color:var(--accent-ink)">{paidCount}</p>
                 </div>
                 <div class="card relative p-3.5 overflow-hidden lift">
                   <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(245,158,11,0.14);filter:blur(8px)"></div>
-                  <p class="relative eyebrow text-[10px] mb-1">⚠️ Kevesebb</p>
-                  <p class="relative font-mono-tnum font-semibold text-[22px] leading-none num-display" style="color:#92400e">{underCount}</p>
+                  <p class="relative eyebrow mb-1">⚠️ Kevesebb</p>
+                  <p class="relative font-mono-tnum font-semibold text-[22px] leading-none num-display" style="color:var(--warn-ink)">{underCount}</p>
                 </div>
                 <div class="card relative p-3.5 overflow-hidden lift">
                   <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(239,68,68,0.12);filter:blur(8px)"></div>
-                  <p class="relative eyebrow text-[10px] mb-1">❌ Nem fizetett</p>
-                  <p class="relative font-mono-tnum font-semibold text-[22px] leading-none num-display" style="color:#b91c1c">{unpaidCount}</p>
+                  <p class="relative eyebrow mb-1">❌ Nem fizetett</p>
+                  <p class="relative font-mono-tnum font-semibold text-[22px] leading-none num-display" style="color:var(--danger-ink)">{unpaidCount}</p>
                 </div>
               </div>
 
               <!-- Riport tábla -->
               <div class="card overflow-hidden" style="border-radius:20px">
                 <div class="px-4 py-3" style="border-bottom:1px solid var(--line)">
-                  <p class="eyebrow text-[10px]">Befizetések egyeztetése</p>
+                  <p class="eyebrow">Befizetések egyeztetése</p>
                 </div>
                 <div class="overflow-x-auto">
                   <table class="w-full" style="border-collapse:collapse;min-width:600px">
                     <thead style="background:var(--bg-elev)">
                       <tr>
-                        <th class="px-3 py-2 text-[10.5px] text-left font-semibold text-fg-3 uppercase tracking-wider">Név</th>
-                        <th class="px-3 py-2 text-[10.5px] text-left font-semibold text-fg-3 uppercase tracking-wider">Revolut</th>
-                        <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">Fizetendő</th>
-                        <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">Befizetett</th>
-                        <th class="px-3 py-2 text-[10.5px] text-right font-semibold text-fg-3 uppercase tracking-wider">Diff</th>
-                        <th class="px-3 py-2 text-[10.5px] text-left font-semibold text-fg-3 uppercase tracking-wider">Státusz</th>
+                        <th class="px-3 py-2 text-[12px] text-left font-semibold text-fg-3 uppercase tracking-wider">Név</th>
+                        <th class="px-3 py-2 text-[12px] text-left font-semibold text-fg-3 uppercase tracking-wider">Revolut</th>
+                        <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">Fizetendő</th>
+                        <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">Befizetett</th>
+                        <th class="px-3 py-2 text-[12px] text-right font-semibold text-fg-3 uppercase tracking-wider">Diff</th>
+                        <th class="px-3 py-2 text-[12px] text-left font-semibold text-fg-3 uppercase tracking-wider">Státusz</th>
                       </tr>
                     </thead>
                     <tbody>
                       {#each matchResults as m}
                         {@const badge = statusBadge(m.status)}
                         {@const diffStr = m.diff !== null ? `${m.diff >= 0 ? '+' : ''}${formatHuf(m.diff)}` : '—'}
-                        {@const diffColor = m.diff === null ? 'var(--fg-3)' : Math.abs(m.diff) <= TOLERANCE ? 'var(--fg-2)' : m.diff > 0 ? '#047857' : '#b91c1c'}
+                        {@const diffColor = m.diff === null ? 'var(--fg-3)' : Math.abs(m.diff) <= TOLERANCE ? 'var(--fg-2)' : m.diff > 0 ? 'var(--accent-ink)' : 'var(--danger-ink)'}
                         <tr style="border-top:1px solid var(--line)">
                           <td class="px-3 py-2 text-[12px] font-medium text-fg-1">{m.systemName}</td>
-                          <td class="px-3 py-2 text-[11.5px] text-fg-3 truncate" title={m.matchedRevolutName ?? ''}>{m.matchedRevolutName ?? '— ismeretlen'}</td>
+                          <td class="px-3 py-2 text-[12px] text-fg-3 truncate" title={m.matchedRevolutName ?? ''}>{m.matchedRevolutName ?? '— ismeretlen'}</td>
                           <td class="px-3 py-2 text-[12px] text-fg-2 text-right font-mono-tnum">{formatHuf(m.expected)}</td>
                           <td class="px-3 py-2 text-[12px] text-fg-1 text-right font-mono-tnum">{m.paid !== null ? formatHuf(m.paid) : '—'}</td>
                           <td class="px-3 py-2 text-[12px] text-right font-mono-tnum font-semibold" style="color:{diffColor}">{diffStr}</td>
                           <td class="px-3 py-2 text-[12px]">
-                            <span class="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-semibold" style="background:{badge.bg};color:{badge.color}">{badge.text}</span>
+                            <span class="inline-block px-2 py-0.5 rounded-full text-[12px] font-semibold" style="background:{badge.bg};color:{badge.color}">{badge.text}</span>
                           </td>
                         </tr>
                       {/each}
@@ -429,9 +426,9 @@
               {#if reminderText}
                 <div class="card p-4" style="border-radius:18px">
                   <div class="flex items-center justify-between mb-2">
-                    <p class="eyebrow text-[10px]">💬 Emlékeztető üzenet</p>
+                    <p class="eyebrow">💬 Emlékeztető üzenet</p>
                     <button onclick={copyReminder}
-                      class="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors"
+                      class="text-[12px] font-semibold px-2.5 py-1 rounded-full transition-colors"
                       style="background:color-mix(in oklab,var(--accent) 14%,transparent);color:var(--accent-ink)">
                       Másolás
                     </button>
@@ -444,8 +441,8 @@
               {#if unmatchedTransactions.length > 0}
                 <div class="card overflow-hidden" style="border-radius:20px">
                   <div class="px-4 py-3" style="border-bottom:1px solid var(--line)">
-                    <p class="eyebrow text-[10px] mb-0.5">🔍 Párosítatlan Revolut befizetők</p>
-                    <p class="text-[11px] text-fg-3">Ezek nem lettek senkihez rendelve. Párosítsd a "Név párosítások" tabon.</p>
+                    <p class="eyebrow mb-0.5">🔍 Párosítatlan Revolut befizetők</p>
+                    <p class="text-[12px] text-fg-3">Ezek nem lettek senkihez rendelve. Párosítsd a "Név párosítások" tabon.</p>
                   </div>
                   <ul>
                     {#each unmatchedTransactions as t}
@@ -463,10 +460,10 @@
           <div class="space-y-4 fade-up">
             <!-- Új mapping form -->
             <div class="card p-4" style="border-radius:18px">
-              <p class="eyebrow text-[10px] mb-3">Új párosítás hozzáadása</p>
+              <p class="eyebrow mb-3">Új párosítás hozzáadása</p>
               <div class="space-y-3">
                 <label class="block">
-                  <span class="text-[11.5px] font-medium text-fg-2 mb-1 block">Revolut név</span>
+                  <span class="text-[12px] font-medium text-fg-2 mb-1 block">Revolut név</span>
                   {#if unpairedRevolut.length > 0}
                     <select bind:value={newRevName}
                       class="select-native w-full rounded-[10px] border px-3 py-2 text-[13px] font-medium text-fg-1 focus:outline-none"
@@ -477,14 +474,14 @@
                       {/each}
                     </select>
                   {:else}
-                    <p class="text-[11.5px] text-fg-3 mb-2">Nincs feltöltött CSV, vagy minden név párosítva van.</p>
+                    <p class="text-[12px] text-fg-3 mb-2">Nincs feltöltött CSV, vagy minden név párosítva van.</p>
                   {/if}
                   <input type="text" placeholder="Vagy gépeld be manuálisan…" bind:value={newRevName}
                     class="w-full mt-2 rounded-[10px] border px-3 py-2 text-[13px] text-fg-1 focus:outline-none"
                     style="border-color:var(--line-strong); background:var(--bg-card)" />
                 </label>
                 <label class="block">
-                  <span class="text-[11.5px] font-medium text-fg-2 mb-1 block">Rendszer név</span>
+                  <span class="text-[12px] font-medium text-fg-2 mb-1 block">Rendszer név</span>
                   <select bind:value={newSysName}
                     class="select-native w-full rounded-[10px] border px-3 py-2 text-[13px] font-medium text-fg-1 focus:outline-none"
                     style="border-color:var(--line-strong); background:var(--bg-card)">
@@ -505,7 +502,7 @@
             <!-- Mentett párosítások -->
             <div class="card overflow-hidden" style="border-radius:20px">
               <div class="px-4 py-3" style="border-bottom:1px solid var(--line)">
-                <p class="eyebrow text-[10px]">Mentett párosítások</p>
+                <p class="eyebrow">Mentett párosítások</p>
               </div>
               {#if mappings.length === 0}
                 <div class="px-4 py-6 text-center text-[12px] text-fg-3">Még nincsenek mentett párosítások.</div>
@@ -515,10 +512,10 @@
                     <li class="px-4 py-2.5 flex items-center gap-3" style="border-top:1px solid var(--line)">
                       <div class="flex-1 min-w-0">
                         <p class="text-[12px] font-semibold text-fg-1 truncate">{m.revolutName}</p>
-                        <p class="text-[10.5px] text-fg-3">→ {m.systemName}</p>
+                        <p class="text-[12px] text-fg-3">→ {m.systemName}</p>
                       </div>
-                      <button onclick={() => handleDeleteMapping(m.id!)} class="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors"
-                        style="background:rgba(239,68,68,0.10);color:#b91c1c">
+                      <button onclick={() => handleDeleteMapping(m.id!)} class="text-[12px] font-semibold px-2.5 py-1 rounded-full transition-colors"
+                        style="background:rgba(239,68,68,0.10);color:var(--danger-ink)">
                         Törlés
                       </button>
                     </li>
@@ -535,7 +532,7 @@
   <!-- Toast -->
   {#if toast}
     <div class="fixed left-1/2 -translate-x-1/2 bottom-6 z-50 px-4 py-2.5 rounded-full text-[12.5px] font-semibold shadow-lg fade-up"
-         style="background:{toast.kind === 'success' ? 'rgba(16,185,129,0.14)' : toast.kind === 'error' ? 'rgba(239,68,68,0.14)' : 'rgba(14,165,233,0.14)'};color:{toast.kind === 'success' ? '#047857' : toast.kind === 'error' ? '#b91c1c' : '#0369a1'};max-width:90vw">
+         style="background:{toast.kind === 'success' ? 'rgba(16,185,129,0.14)' : toast.kind === 'error' ? 'rgba(239,68,68,0.14)' : 'rgba(14,165,233,0.14)'};color:{toast.kind === 'success' ? 'var(--accent-ink)' : toast.kind === 'error' ? 'var(--danger-ink)' : 'var(--info-ink)'};max-width:90vw">
       {toast.msg}
     </div>
   {/if}

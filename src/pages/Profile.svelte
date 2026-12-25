@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
   import Header from '../components/Header.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
   import { getAllMembers, getAttendanceForPlayer, getSettlementsForPlayer, type RawAttendance, type PlayerSettlementRow } from '../lib/firestore';
-  import { authState } from '../lib/auth.svelte';
+  import { authState, signIn } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import { estimateCost, formatHuf } from '../lib/cost';
   import { formatDateHuLong } from '../lib/dates';
@@ -24,7 +25,6 @@
   let isAdmin = $state<boolean>(false);
   let settlementRows = $state<PlayerSettlementRow[]>([]);
   let settlementsLoading = $state<boolean>(false);
-  let recordsLoading = $state<boolean>(true);
   let initialLoaded = $state<boolean>(false);
 
   // Computed / derived state for stats
@@ -45,7 +45,19 @@
   let hue = $derived(avatarHue(selectedName));
   let initials = $derived(getInitials(selectedName));
 
-  onMount(async () => {
+  // A bejelentkezés állapota csak később érkezik meg (és itt is változhat),
+  // ezért a betöltés arra vár, nem a mountra.
+  let loadedFor: string | null | undefined;
+  $effect(() => {
+    if (authState.loading) return;
+    const uid = authState.user?.uid ?? null;
+    if (uid === loadedFor) return;
+    loadedFor = uid;
+    void untrack(initProfile);
+  });
+
+  async function initProfile() {
+    initialLoaded = false;
     isAdmin = authState.isAdmin;
     try {
       const members = authState.user ? await getAllMembers() : [];
@@ -66,10 +78,9 @@
       await loadPlayerData(selectedName);
     }
     initialLoaded = true;
-  });
+  }
 
   async function loadPlayerData(name: string) {
-    recordsLoading = true;
     playerRecords = [];
     playerSessions = [];
     
@@ -90,9 +101,8 @@
       }
 
       recomputePlayerSessions();
-      recordsLoading = false;
     } catch {
-      recordsLoading = false;
+      // hiba esetén üres lista marad
     }
 
     if (isAdmin) {
@@ -180,7 +190,7 @@
   <Header currentPage="profile" />
   
   <main id="profile-body">
-    {#if !initialLoaded || recordsLoading && !selectedName}
+    {#if !initialLoaded}
       <!-- Loading Skeleton -->
       <div class="px-5 pt-5 space-y-4">
         <div class="h-12 rounded-2xl animate-pulse" style="background:var(--line)"></div>
@@ -195,12 +205,16 @@
       </div>
     {:else if playerNames.length === 0}
       <!-- Empty State -->
-      <div class="flex flex-col items-center justify-center py-20 px-6 text-center gap-3">
-        <div class="w-16 h-16 rounded-2xl flex items-center justify-center" style="background:var(--line)">
-          <span class="text-2xl">👥</span>
-        </div>
-        <p class="text-[16px] font-semibold text-fg-1">Nincs még játékos</p>
-        <p class="text-[13px] text-fg-3">Először regisztrálj egy alkalomra!</p>
+      <div class="px-5 pt-5 pb-12">
+        {#if authState.user}
+          <EmptyState icon="👥" title="Még nincs játékos"
+            text="A profilok a felvett tagokból épülnek fel."
+            action={authState.isEditor ? { label: 'Tagok megnyitása', href: '#/members' } : undefined} />
+        {:else}
+          <EmptyState icon="🔒" title="Jelentkezz be a profilokhoz"
+            text="A játékosok adatait csak bejelentkezve láthatod."
+            action={{ label: 'Bejelentkezés', onclick: () => void signIn().catch(console.warn) }} />
+        {/if}
       </div>
     {:else}
       <div class="px-5 pt-5 pb-12 space-y-5">
@@ -277,16 +291,16 @@
             </div>
             <div class="grid grid-cols-3 border-t hairline">
               <div class="px-3 py-3" style="border-color:var(--line)">
-                <div class="flex items-center gap-1.5 mb-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--hue-ring-1)"></span><span class="eyebrow text-[10px]">Karrier</span></div>
-                <p class="leading-none"><span class="font-mono-tnum font-semibold text-[20px] text-fg-1 num-display">{totalSessions}</span><span class="font-mono-tnum text-[11px] text-fg-3 ml-1">/ {careerGoal}</span></p>
+                <div class="flex items-center gap-1.5 mb-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--hue-ring-1)"></span><span class="eyebrow">Karrier</span></div>
+                <p class="leading-none"><span class="font-mono-tnum font-semibold text-[20px] text-fg-1 num-display">{totalSessions}</span><span class="font-mono-tnum text-[12px] text-fg-3 ml-1">/ {careerGoal}</span></p>
               </div>
               <div class="px-3 py-3 border-l border-r" style="border-color:var(--line)">
-                <div class="flex items-center gap-1.5 mb-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--hue-ring-2)"></span><span class="eyebrow text-[10px]">Idei év</span></div>
-                <p class="leading-none"><span class="font-mono-tnum font-semibold text-[20px] text-fg-1 num-display">{thisYearCount}</span><span class="font-mono-tnum text-[11px] text-fg-3 ml-1">/ {yearGoal}</span></p>
+                <div class="flex items-center gap-1.5 mb-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--hue-ring-2)"></span><span class="eyebrow">Idei év</span></div>
+                <p class="leading-none"><span class="font-mono-tnum font-semibold text-[20px] text-fg-1 num-display">{thisYearCount}</span><span class="font-mono-tnum text-[12px] text-fg-3 ml-1">/ {yearGoal}</span></p>
               </div>
               <div class="px-3 py-3" style="border-color:var(--line)">
-                <div class="flex items-center gap-1.5 mb-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--hue-ring-3)"></span><span class="eyebrow text-[10px]">Ez a hó</span></div>
-                <p class="leading-none"><span class="font-mono-tnum font-semibold text-[20px] text-fg-1 num-display">{thisMonthCount}</span><span class="font-mono-tnum text-[11px] text-fg-3 ml-1">/ {monthGoal}</span></p>
+                <div class="flex items-center gap-1.5 mb-1"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--hue-ring-3)"></span><span class="eyebrow">Ez a hó</span></div>
+                <p class="leading-none"><span class="font-mono-tnum font-semibold text-[20px] text-fg-1 num-display">{thisMonthCount}</span><span class="font-mono-tnum text-[12px] text-fg-3 ml-1">/ {monthGoal}</span></p>
               </div>
             </div>
           </div>
@@ -299,7 +313,7 @@
             <div class="card relative p-3.5 overflow-hidden lift">
               <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(239,68,68,0.10);filter:blur(8px)"></div>
               <div class="relative flex items-center justify-between mb-3">
-                <span class="eyebrow text-[10px] truncate">Összes</span><span class="w-1.5 h-1.5 rounded-full" style="background:#ef4444"></span>
+                <span class="eyebrow truncate">Összes</span><span class="w-1.5 h-1.5 rounded-full" style="background:#ef4444"></span>
               </div>
               <p class="relative font-mono-tnum font-semibold text-[28px] leading-none num-display text-fg-1">{totalSessions}</p>
             </div>
@@ -307,7 +321,7 @@
             <div class="card relative p-3.5 overflow-hidden lift">
               <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(245,158,11,0.10);filter:blur(8px)"></div>
               <div class="relative flex items-center justify-between mb-3">
-                <span class="eyebrow text-[10px] truncate">{currentYear}</span><span class="w-1.5 h-1.5 rounded-full" style="background:#f59e0b"></span>
+                <span class="eyebrow truncate">{currentYear}</span><span class="w-1.5 h-1.5 rounded-full" style="background:#f59e0b"></span>
               </div>
               <p class="relative font-mono-tnum font-semibold text-[28px] leading-none num-display text-fg-1">{thisYearCount}</p>
             </div>
@@ -315,7 +329,7 @@
             <div class="card relative p-3.5 overflow-hidden lift">
               <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(16,185,129,0.10);filter:blur(8px)"></div>
               <div class="relative flex items-center justify-between mb-3">
-                <span class="eyebrow text-[10px] truncate">{currentYear}/{String(currentMonth).padStart(2,'0')}</span><span class="w-1.5 h-1.5 rounded-full" style="background:#10b981"></span>
+                <span class="eyebrow truncate">{currentYear}/{String(currentMonth).padStart(2,'0')}</span><span class="w-1.5 h-1.5 rounded-full" style="background:#10b981"></span>
               </div>
               <p class="relative font-mono-tnum font-semibold text-[28px] leading-none num-display text-fg-1">{thisMonthCount}</p>
             </div>
@@ -323,7 +337,7 @@
             <div class="card relative p-3.5 overflow-hidden lift">
               <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:rgba(139,92,246,0.10);filter:blur(8px)"></div>
               <div class="relative flex items-center justify-between mb-3">
-                <span class="eyebrow text-[10px] truncate">{selectedYear}</span><span class="w-1.5 h-1.5 rounded-full" style="background:#8b5cf6"></span>
+                <span class="eyebrow truncate">{selectedYear}</span><span class="w-1.5 h-1.5 rounded-full" style="background:#8b5cf6"></span>
               </div>
               <p class="relative font-mono-tnum font-semibold text-[28px] leading-none num-display text-fg-1">{selYearCount}</p>
             </div>
@@ -344,7 +358,7 @@
               <div class="relative">
                 <div class="flex items-center justify-between">
                   <span class="eyebrow">Becsült összeg</span>
-                  <span class="text-[10px] font-mono-tnum text-fg-3">{est.hourlyRate.toLocaleString('hu-HU')} Ft/h · {est.duration}h · {Math.round(est.avgAttendees)} fő</span>
+                  <span class="text-[12px] font-mono-tnum text-fg-3">{est.hourlyRate.toLocaleString('hu-HU')} Ft/h · {est.duration}h · {Math.round(est.avgAttendees)} fő</span>
                 </div>
                 <p class="font-mono-tnum num-display font-semibold text-[44px] leading-none mt-2 text-fg-1">
                   ~{formatHuf(est.precise)}
@@ -354,8 +368,8 @@
                 </p>
                 <div class="mt-4 pt-4 border-t hairline flex items-center justify-between">
                   <div>
-                    <p class="eyebrow text-[10px] mb-0.5">Egyszerű becslés</p>
-                    <p class="text-[11px] text-fg-3 font-mono-tnum">2 300 Ft × {selYearCount}</p>
+                    <p class="eyebrow mb-0.5">Egyszerű becslés</p>
+                    <p class="text-[12px] text-fg-3 font-mono-tnum">2 300 Ft × {selYearCount}</p>
                   </div>
                   <p class="font-mono-tnum font-semibold text-[18px] num-display text-fg-1">{formatHuf(est.simple)}</p>
                 </div>
@@ -375,32 +389,32 @@
               {:else}
                 <div class="mt-3 card overflow-hidden" style="border-radius:20px">
                   <div class="px-3 py-2.5 flex items-center justify-between" style="border-bottom:1px solid var(--line)">
-                    <span class="eyebrow text-[10px]">Mentett elszámolások</span>
-                    <span class="text-[10px] font-mono-tnum text-fg-3">{settlementRows.length} hónap</span>
+                    <span class="eyebrow">Mentett elszámolások</span>
+                    <span class="text-[12px] font-mono-tnum text-fg-3">{settlementRows.length} hónap</span>
                   </div>
                   <table class="w-full">
                     <thead>
                       <tr style="border-bottom:1px solid var(--line)">
-                        <th class="px-3 py-2 text-left eyebrow text-[9px]">Hónap</th>
-                        <th class="px-3 py-2 text-right eyebrow text-[9px]">Alkalom</th>
-                        <th class="px-3 py-2 text-right eyebrow text-[9px]">Összeg</th>
+                        <th class="px-3 py-2 text-left eyebrow">Hónap</th>
+                        <th class="px-3 py-2 text-right eyebrow">Alkalom</th>
+                        <th class="px-3 py-2 text-right eyebrow">Összeg</th>
                       </tr>
                     </thead>
                     <tbody>
                       {#each settlementRows as r, i}
                         {@const isSelected = r.year === selectedYear}
                         <tr style="{i > 0 ? 'border-top:1px solid var(--line)' : ''}{isSelected ? ';background:color-mix(in oklab,var(--accent) 6%,transparent)' : ''}">
-                          <td class="px-3 py-2 text-[11.5px] font-mono-tnum {isSelected ? 'font-semibold text-fg-1' : 'text-fg-2'}">{r.year}. {r.monthName}</td>
-                          <td class="px-3 py-2 text-[11.5px] font-mono-tnum text-right {isSelected ? 'font-semibold text-fg-1' : 'text-fg-2'}">{r.count}</td>
-                          <td class="px-3 py-2 text-[11.5px] font-mono-tnum text-right {isSelected ? 'font-semibold text-fg-1' : 'text-fg-2'}">{formatHuf(r.amount)}</td>
+                          <td class="px-3 py-2 text-[12px] font-mono-tnum {isSelected ? 'font-semibold text-fg-1' : 'text-fg-2'}">{r.year}. {r.monthName}</td>
+                          <td class="px-3 py-2 text-[12px] font-mono-tnum text-right {isSelected ? 'font-semibold text-fg-1' : 'text-fg-2'}">{r.count}</td>
+                          <td class="px-3 py-2 text-[12px] font-mono-tnum text-right {isSelected ? 'font-semibold text-fg-1' : 'text-fg-2'}">{formatHuf(r.amount)}</td>
                         </tr>
                       {/each}
                     </tbody>
                     <tfoot>
                       <tr style="border-top:2px solid var(--line-strong)">
-                        <td class="px-3 py-2 text-[11px] font-semibold text-fg-1">Összesen</td>
-                        <td class="px-3 py-2 text-[11px] font-mono-tnum font-semibold text-fg-1 text-right">{settlementRows.reduce((s, r) => s + r.count, 0)}</td>
-                        <td class="px-3 py-2 text-[11px] font-mono-tnum font-semibold text-fg-1 text-right">{formatHuf(settlementRows.reduce((s, r) => s + r.amount, 0))}</td>
+                        <td class="px-3 py-2 text-[12px] font-semibold text-fg-1">Összesen</td>
+                        <td class="px-3 py-2 text-[12px] font-mono-tnum font-semibold text-fg-1 text-right">{settlementRows.reduce((s, r) => s + r.count, 0)}</td>
+                        <td class="px-3 py-2 text-[12px] font-mono-tnum font-semibold text-fg-1 text-right">{formatHuf(settlementRows.reduce((s, r) => s + r.amount, 0))}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -434,7 +448,7 @@
                       <div class="bar-fill w-full rounded-t-[10px] {sel ? 'bar-brand' : ''}"
                            style="height:{h}px;animation-delay:{i*80}ms;{sel ? '' : 'background:color-mix(in oklab,var(--line-strong) 70%,transparent)'}"></div>
                     </div>
-                    <span class="text-[11px] font-mono-tnum {sel ? 'font-semibold text-fg-1' : 'text-fg-3'}">{y}</span>
+                    <span class="text-[12px] font-mono-tnum {sel ? 'font-semibold text-fg-1' : 'text-fg-3'}">{y}</span>
                   </div>
                 {/each}
               </div>
@@ -462,10 +476,10 @@
                   {@const empty = v === 0}
                   {@const cls = empty ? 'bar-empty' : isCurrent ? 'bar-brand' : 'bar-emerald'}
                   <div class="flex-1 flex flex-col items-center gap-1.5 min-w-0">
-                    <span class="text-[10px] font-mono-tnum {empty ? 'text-fg-3 opacity-60' : 'font-semibold text-fg-1'}">{v || '·'}</span>
+                    <span class="text-[12px] font-mono-tnum {empty ? 'text-fg-3 opacity-60' : 'font-semibold text-fg-1'}">{v || '·'}</span>
                     <div class="bar-fill w-full max-w-[20px] rounded-t-[6px] {cls}"
                          style="height:{h}px;animation-delay:{i*40}ms"></div>
-                    <span class="text-[10px] text-fg-3">{MONTH_SHORT[i]}</span>
+                    <span class="text-[12px] text-fg-3">{MONTH_SHORT[i]}</span>
                   </div>
                 {/each}
               </div>
@@ -494,16 +508,16 @@
                   <li class="flex items-center gap-3 px-4 py-3 border-b last:border-b-0 hairline">
                     <div class="w-11 h-11 rounded-[12px] flex flex-col items-center justify-center flex-shrink-0"
                          style="background:{isCurrent ? 'color-mix(in oklab,var(--accent) 14%,transparent)' : 'color-mix(in oklab,var(--fg-3) 12%,transparent)'}">
-                      <span class="eyebrow text-[8px]" style="{isCurrent ? 'color:var(--accent-ink)' : ''}">{MONTH_SHORT[m-1]}</span>
+                      <span class="eyebrow" style="{isCurrent ? 'color:var(--accent-ink)' : ''}">{MONTH_SHORT[m-1]}</span>
                       <span class="font-mono-tnum font-semibold text-[15px] leading-none mt-0.5"
                             style="{isCurrent ? 'color:var(--accent-ink)' : 'color:var(--fg-1)'}">{d}</span>
                     </div>
                     <div class="flex-1 min-w-0">
                       <p class="text-[14px] font-medium text-fg-1">{formatDateHuLong(s.date)}</p>
-                      <p class="text-[11px] text-fg-3 font-mono-tnum">{s.year} · {String(m).padStart(2,'0')}. hónap</p>
+                      <p class="text-[12px] text-fg-3 font-mono-tnum">{s.year} · {String(m).padStart(2,'0')}. hónap</p>
                     </div>
-                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                          style="background:rgba(16,185,129,0.12);color:#047857">✓ Részt vett</span>
+                    <span class="text-[12px] font-semibold px-2 py-0.5 rounded-full"
+                          style="background:rgba(16,185,129,0.12);color:var(--accent-ink)">✓ Részt vett</span>
                   </li>
                 {/each}
               </ol>

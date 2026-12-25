@@ -23,7 +23,7 @@
   --bg-glass: rgba(252, 250, 247, 0.78);
   --fg-1: #1d1c1a;
   --fg-2: #57544e;
-  --fg-3: #a39e95;
+  --fg-3: #6f6960;
   --fg-4: #d4d4d8;
   --line: #ebe7e0;
   --line-strong: #d9d4ca;
@@ -31,12 +31,14 @@
   /* Fő brand szín — smaragdzöld */
   --accent:      #059669;   /* emerald-600 */
   --accent-soft: #d1fae5;   /* emerald-100 */
-  --accent-ink:  #047857;   /* emerald-700 */
+  --accent-ink:  #046c4e;   /* szövegszín — zöldes háttéren is olvasható */
 
   /* Veszélyzóna — törlés / hibás állapot (piros marad) */
   --danger:      #ef4444;   /* red-500 */
   --danger-soft: #fee2e2;   /* red-100 */
   --danger-ink:  #b91c1c;   /* red-700 */
+  --info-ink:    #0369a1;   /* sky-700 */
+  --warn-ink:    #92400e;   /* amber-800 */
 
   --hue-ring-1: #059669;    /* emerald — kerek karrier cél */
   --hue-ring-2: #f59e0b;    /* amber  — éves cél */
@@ -62,11 +64,17 @@
   --bg-elev:  #252320;
   --bg-glass: rgba(20, 18, 16, 0.82);
   --fg-1: #f0ece4;
-  --fg-2: #a89f94;
-  --fg-3: #6b6259;
+  --fg-2: #b8afa4;
+  --fg-3: #948a7e;
   --fg-4: #3a3630;
   --line: #2a2723;
   --line-strong: #35312c;
+
+  /* Színes szövegek: sötét háttéren a világos árnyalat olvasható */
+  --accent-ink: #34d399;
+  --danger-ink: #f87171;
+  --info-ink:   #38bdf8;
+  --warn-ink:   #fbbf24;
 
   --shadow-card: 0 1px 0 rgba(0,0,0,0.4), 0 4px 16px -8px rgba(0,0,0,0.5);
   --shadow-lg:   0 30px 60px -30px rgba(0,0,0,0.7), 0 8px 24px -12px rgba(0,0,0,0.4);
@@ -249,7 +257,7 @@ body { overflow-x: clip; }
 .admin-guest-stepper {
   /* sky-500 / sky-700 — Tailwind paletta, harmonizál a többi UI-jal */
   --stepper-tone: #0ea5e9;
-  --stepper-ink:  #0369a1;
+  --stepper-ink:  var(--info-ink);
 
   display: inline-flex;
   align-items: center;
@@ -372,7 +380,7 @@ body { overflow-x: clip; }
 /* ─── Messenger copy gombok — hover & active ─── */
 .msg-btn-blue {
   background: color-mix(in oklab, #0084ff 14%, transparent);
-  color: #0066cc;
+  color: var(--info-ink);
   border: 1px solid color-mix(in oklab, #0084ff 25%, transparent);
   cursor: pointer;
 }
@@ -389,7 +397,7 @@ body { overflow-x: clip; }
 
 .msg-btn-amber {
   background: color-mix(in oklab, #f59e0b 14%, transparent);
-  color: #92400e;
+  color: var(--warn-ink);
   border: 1px solid color-mix(in oklab, #f59e0b 25%, transparent);
   cursor: pointer;
 }

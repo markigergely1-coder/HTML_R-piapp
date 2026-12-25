@@ -1,5 +1,7 @@
 <script lang="ts">
   import Header from '../components/Header.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import { askConfirm, deleteWithUndo, flushPendingDelete } from '../lib/dialogs.svelte';
   import { authState as auth, signIn } from '../lib/auth.svelte';
   import { logEvent } from '../lib/logger';
   import { getInitials } from '../lib/avatar';
@@ -72,6 +74,7 @@
       return;
     }
     try {
+      await flushPendingDelete();
       await addMember({ name, email, active: newActive });
       void logEvent('info', 'Member added', { name, email });
       members = await getAllMembers();
@@ -86,15 +89,22 @@
   }
 
   async function handleDelete(m: Member) {
-    if (!confirm(`Biztosan törlöd?\n\n${m.name} (${m.email})`)) return;
-    try {
-      await deleteMember(m.id!);
-      void logEvent('warn', 'Member deleted', { name: m.name, email: m.email });
-      members = members.filter((x) => x.id !== m.id);
-      showToast('success', `🗑️ ${m.name} törölve`);
-    } catch (e) {
-      showToast('error', `Hiba: ${String(e)}`);
-    }
+    const ok = await askConfirm({
+      title: 'Törlöd ezt a tagot?',
+      text: `${m.name}${m.email ? ` (${m.email})` : ''} kikerül a tagok közül. A korábbi részvételei megmaradnak.`,
+      confirmLabel: 'Törlés',
+    });
+    if (!ok) return;
+    const index = members.findIndex((x) => x.id === m.id);
+    members = members.filter((x) => x.id !== m.id);
+    deleteWithUndo({
+      message: `${m.name} törölve`,
+      commit: async () => {
+        await deleteMember(m.id);
+        void logEvent('warn', 'Member deleted', { name: m.name, email: m.email });
+      },
+      restore: () => { members = [...members.slice(0, index), m, ...members.slice(index)]; },
+    });
   }
 
   function avatarHue(name: string): number {
@@ -233,22 +243,16 @@
               bind:value={filter}
               class="flex-1 bg-transparent text-[13.5px] text-fg-1 placeholder-fg-3 focus:outline-none py-1.5" />
             {#if filter}
-              <button onclick={() => filter = ''} class="text-[11px] font-semibold transition-colors" style="color:var(--accent)">Töröl</button>
+              <button onclick={() => filter = ''} class="text-[12px] font-semibold transition-colors" style="color:var(--accent)">Töröl</button>
             {/if}
           </div>
           
           {#if filteredMembers.length === 0}
-            <div class="card-soft p-8 text-center fade-up" style="border-radius:22px">
-              <div class="text-3xl mb-2">{filter ? '🔍' : '👥'}</div>
-              <p class="text-[14px] font-semibold text-fg-1">
-                {filter ? 'Nincs találat' : 'Még nincs tag'}
-              </p>
-              <p class="text-[12px] text-fg-3 mt-1">
-                {filter
-                  ? `A "${filter}" keresésre nincs egyezés.`
-                  : 'Adj hozzá egy új tagot.'}
-              </p>
-            </div>
+            <EmptyState
+              icon={filter ? '🔍' : '👥'}
+              title={filter ? 'Nincs találat' : 'Még nincs tag'}
+              text={filter ? `A „${filter}” keresésre nincs egyezés.` : 'Adj hozzá egy új tagot.'}
+              action={filter ? { label: 'Keresés törlése', onclick: () => { filter = ''; } } : undefined} />
           {:else}
             <div class="card overflow-hidden fade-up" style="border-radius:22px">
               <ul>
@@ -284,7 +288,7 @@
                   {:else}
                     <li class="hover:bg-[color:var(--bg-elev)] transition-colors" style="{i > 0 ? 'border-top:1px solid var(--line);' : ''}">
                       <div class="flex items-center gap-3 px-4 py-3">
-                        <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[11px] relative"
+                        <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[12px] relative"
                              style="width:36px;height:36px;background:linear-gradient(135deg,hsl({avatarHue(m.name || '?')} 80% 88%) 0%,hsl({(avatarHue(m.name || '?')+30)%360} 75% 78%) 100%);color:hsl({avatarHue(m.name || '?')} 60% 30%)">
                           {getInitials(m.name || '?')}
                           {#if !m.active}
@@ -293,7 +297,7 @@
                         </div>
                         <div class="flex-1 min-w-0">
                           <p class="text-[13.5px] font-semibold text-fg-1 truncate">{m.name || '(nincs név)'}</p>
-                          <p class="text-[11.5px] text-fg-3 truncate font-mono-tnum">{m.email || '(nincs email)'}</p>
+                          <p class="text-[12px] text-fg-3 truncate font-mono-tnum">{m.email || '(nincs email)'}</p>
                         </div>
                         <div class="flex items-center gap-0.5 flex-shrink-0">
                           <button onclick={() => startEdit(m)} class="p-2 rounded-lg transition-colors hover:bg-[color:var(--bg-card)]"
@@ -321,7 +325,7 @@
 
       {#if toast}
         <div class="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full shadow-lg text-[12.5px] font-semibold fade-up"
-          style="bottom:24px;{toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:#047857' : 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)'}">
+          style="bottom:24px;{toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:var(--accent-ink)' : 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)'}">
           {toast.msg}
         </div>
       {/if}
@@ -339,7 +343,7 @@
   <div class="card relative p-3.5 overflow-hidden lift">
     <div class="absolute -top-3 -right-3 w-14 h-14 rounded-full" style="background:{t.tint};filter:blur(8px)"></div>
     <div class="relative flex items-center justify-between mb-2">
-      <span class="eyebrow text-[10px]">{label}</span>
+      <span class="eyebrow">{label}</span>
       <span class="w-1.5 h-1.5 rounded-full" style="background:{t.dot}"></span>
     </div>
     <p class="relative font-mono-tnum font-semibold text-[26px] leading-none num-display text-fg-1">{value}</p>
@@ -351,19 +355,19 @@
     <div class="flex items-center justify-between mb-3">
       <span class="eyebrow">Új tag</span>
       {#if closable}
-        <button onclick={() => addOpen = false} class="text-[11px] text-fg-3 hover:text-fg-1 transition-colors">Mégse</button>
+        <button onclick={() => addOpen = false} class="text-[12px] text-fg-3 hover:text-fg-1 transition-colors">Mégse</button>
       {/if}
     </div>
     <div class="space-y-2.5">
       <label class="block">
-        <span class="text-[10px] font-medium text-fg-3 block mb-1">Név</span>
+        <span class="text-[12px] font-medium text-fg-3 block mb-1">Név</span>
         <input type="text" placeholder="Teljes név"
           bind:value={newName}
           class="w-full rounded-[12px] border px-3 py-2.5 text-[13.5px] text-fg-1 placeholder-fg-3 focus:outline-none focus:border-current transition-colors"
           style="border-color:var(--line-strong); background:var(--bg-elev)" />
       </label>
       <label class="block">
-        <span class="text-[10px] font-medium text-fg-3 block mb-1">Email</span>
+        <span class="text-[12px] font-medium text-fg-3 block mb-1">Email</span>
         <input type="email" placeholder="nev@example.com"
           bind:value={newEmail}
           class="w-full rounded-[12px] border px-3 py-2.5 text-[13.5px] text-fg-1 placeholder-fg-3 focus:outline-none focus:border-current transition-colors"

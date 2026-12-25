@@ -13,6 +13,7 @@
   import Qr from './pages/Qr.svelte';
   import Settings from './pages/Settings.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
+  import Dialogs from './components/Dialogs.svelte';
   
   let hash = $state(window.location.hash || '#/');
 
@@ -80,3 +81,5 @@
   <!-- Default to overview if route unknown -->
   <Overview />
 {/if}
+
+<Dialogs />

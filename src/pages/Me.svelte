@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
+  import { askConfirm, deleteWithUndo, flushPendingDelete } from '../lib/dialogs.svelte';
   import { authState, signIn } from '../lib/auth.svelte';
   import { getInitials } from '../lib/avatar';
   import { guestAttendanceName } from '../lib/guests';
@@ -295,6 +296,7 @@
     pushSubscribing = true;
     showPushOptIn = false;
     try {
+      await flushPendingDelete();
       const email = member.email || authState.user?.email || '';
       const result = await subscribeToPush(member.id, email.toLowerCase().trim());
       if (!result.ok) console.warn('[Me] subscribeToPush failed:', result.error);
@@ -328,17 +330,24 @@
     }
   }
 
-  async function deleteSub(subId: string) {
-    if (!confirm('Biztosan eltávolítod ezt az eszközt a push listából?')) return;
-    try {
-      await deleteSubscription(subId);
-      subscriptions = subscriptions.filter(s => s.id !== subId);
-      prefs.enabled = subscriptions.some(s => s.enabled);
-      await savePrefs();
-      showToast('info', 'Eszköz eltávolítva');
-    } catch (err) {
-      showToast('error', 'Hiba: ' + String(err));
-    }
+  async function deleteSub(sub: PushSubscription) {
+    const ok = await askConfirm({
+      title: 'Eltávolítod ezt az eszközt?',
+      text: `${sub.device} kikerül az értesítést kapó eszközök közül.`,
+      confirmLabel: 'Eltávolítás',
+    });
+    if (!ok) return;
+    const index = subscriptions.findIndex((s) => s.id === sub.id);
+    subscriptions = subscriptions.filter((s) => s.id !== sub.id);
+    deleteWithUndo({
+      message: 'Eszköz eltávolítva',
+      commit: async () => {
+        await deleteSubscription(sub.id);
+        prefs.enabled = subscriptions.some((s) => s.enabled);
+        await savePrefs();
+      },
+      restore: () => { subscriptions = [...subscriptions.slice(0, index), sub, ...subscriptions.slice(index)]; },
+    });
   }
 
   // Utils
@@ -404,7 +413,7 @@
                 <p class="text-[20px] font-semibold tracking-tight text-fg-1 truncate">{member.name}</p>
                 <p class="text-[12px] text-fg-3 font-mono-tnum truncate">{member.email}</p>
                 {#if authState.isAdmin}
-                  <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:color-mix(in oklab,#10b981 14%,transparent);color:#047857">ADMIN</span>
+                  <span class="inline-block mt-1 text-[12px] font-semibold px-2 py-0.5 rounded-full" style="background:color-mix(in oklab,#10b981 14%,transparent);color:var(--accent-ink)">ADMIN</span>
                 {/if}
               </div>
             </div>
@@ -424,19 +433,19 @@
           <div class="card p-5" style="border-radius:22px">
             <div class="flex items-center gap-4 mb-4">
               <div class="flex flex-col items-center flex-shrink-0" style="min-width:44px">
-                <span class="text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent-ink)">{formatMonthShortHu(nextDate)}</span>
+                <span class="text-[12px] font-semibold uppercase tracking-widest" style="color:var(--accent-ink)">{formatMonthShortHu(nextDate)}</span>
                 <span class="font-mono-tnum font-bold text-[28px] leading-tight text-fg-1">{dayOf(nextDate)}</span>
               </div>
               <div class="min-w-0 flex-1">
                 <p class="text-[14px] font-semibold text-fg-1 capitalize">{formatDateHuLong(nextDate).split(',')[1]?.trim() ?? ''}</p>
-                <p class="text-[11px] mt-0.5" style="color:{isDeclined ? 'var(--danger-ink)' : 'var(--fg-3)'}">{statusText}</p>
+                <p class="text-[12px] mt-0.5" style="color:{isDeclined ? 'var(--danger-ink)' : 'var(--fg-3)'}">{statusText}</p>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <button type="button" disabled={saving} onclick={() => handleRegister(nextDate, 'Yes', false)}
                 class="px-4 py-3 rounded-full text-[14px] font-semibold transition-colors {saving ? 'opacity-60 cursor-not-allowed' : ''}"
-                style="{isGoing ? 'background:#047857;color:white;border:1.5px solid #047857' : 'background:color-mix(in oklab,#10b981 12%,transparent);color:#047857;border:1.5px solid color-mix(in oklab,#10b981 30%,transparent)'}">
+                style="{isGoing ? 'background:#047857;color:white;border:1.5px solid #047857' : 'background:color-mix(in oklab,#10b981 12%,transparent);color:var(--accent-ink);border:1.5px solid color-mix(in oklab,#10b981 30%,transparent)'}">
                 {saving ? '…' : '✓ Jövök'}
               </button>
               <button type="button" disabled={saving} onclick={() => handleRegister(nextDate, 'No', false)}
@@ -494,19 +503,19 @@
             <div class="card p-5" style="border-radius:22px">
               <div class="flex items-center gap-4 mb-4">
                 <div class="flex flex-col items-center flex-shrink-0" style="min-width:44px">
-                  <span class="text-[10px] font-semibold uppercase tracking-widest text-fg-3">{formatMonthShortHu(pastDate)}</span>
+                  <span class="text-[12px] font-semibold uppercase tracking-widest text-fg-3">{formatMonthShortHu(pastDate)}</span>
                   <span class="font-mono-tnum font-bold text-[28px] leading-tight text-fg-2">{dayOf(pastDate)}</span>
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="text-[14px] font-semibold text-fg-1 capitalize">{formatDateHuLong(pastDate).split(',')[1]?.trim() ?? ''}</p>
-                  <p class="text-[11px] mt-0.5" style="color:{wasDeclined ? 'var(--danger-ink)' : 'var(--fg-3)'}">{statusTextPast}</p>
+                  <p class="text-[12px] mt-0.5" style="color:{wasDeclined ? 'var(--danger-ink)' : 'var(--fg-3)'}">{statusTextPast}</p>
                 </div>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <button type="button" disabled={saving} onclick={() => handleRegister(pastDate!, 'Yes', true)}
                   class="px-4 py-3 rounded-full text-[14px] font-semibold transition-colors {saving ? 'opacity-60 cursor-not-allowed' : ''}"
-                  style="{wasThere ? 'background:#047857;color:white;border:1.5px solid #047857' : 'background:color-mix(in oklab,#10b981 12%,transparent);color:#047857;border:1.5px solid color-mix(in oklab,#10b981 30%,transparent)'}">
+                  style="{wasThere ? 'background:#047857;color:white;border:1.5px solid #047857' : 'background:color-mix(in oklab,#10b981 12%,transparent);color:var(--accent-ink);border:1.5px solid color-mix(in oklab,#10b981 30%,transparent)'}">
                   {saving ? '…' : '✓ Ott voltam'}
                 </button>
                 <button type="button" disabled={saving} onclick={() => handleRegister(pastDate!, 'No', true)}
@@ -559,7 +568,7 @@
             </div>
             <div class="card-soft p-4" style="border-radius:22px">
               <p class="text-[13px] text-fg-1 font-semibold mb-1">⚠️ Ezen az eszközön nem támogatott</p>
-              <p class="text-[11.5px] text-fg-3 leading-relaxed">
+              <p class="text-[12px] text-fg-3 leading-relaxed">
                 iOS-en a push értesítés csak <b>telepített PWA-ban</b> működik (Add to Home Screen),
                 Safari böngészőben nem. Asztali Safari-n is hasonló a helyzet — Chrome-mal érdemes
                 megpróbálni. Android Chrome / desktop Chrome / Edge / Firefox: támogatva.
@@ -600,40 +609,40 @@
             <div class="flex items-end justify-between mb-3">
               <h2 class="text-[20px] font-semibold tracking-tight text-fg-1">Értesítések</h2>
               {#if pushEnabled}
-                <span class="eyebrow" style="color:#047857;background:color-mix(in oklab,#10b981 14%,transparent);padding:2px 8px;border-radius:999px">Aktív</span>
+                <span class="eyebrow" style="color:var(--accent-ink);background:color-mix(in oklab,#10b981 14%,transparent);padding:2px 8px;border-radius:999px">Aktív</span>
               {/if}
             </div>
             <div class="card p-4 space-y-3" style="border-radius:22px">
               <label class="flex items-center justify-between gap-3 cursor-pointer">
                 <div>
                   <p class="text-[14px] font-semibold text-fg-1">Push értesítések</p>
-                  <p class="text-[11px] text-fg-3 mt-0.5">{pushEnabled ? 'Aktív ezen az eszközön' : 'Telefonra / asztali appra érkezik értesítés'}</p>
+                  <p class="text-[12px] text-fg-3 mt-0.5">{pushEnabled ? 'Aktív ezen az eszközön' : 'Telefonra / asztali appra érkezik értesítés'}</p>
                 </div>
                 <input type="checkbox" checked={pushEnabled} disabled={pushSubscribing} onchange={handlePushToggle}
                   class="w-5 h-5 rounded" style="accent-color:var(--accent)" />
               </label>
 
               {#if pushPermission === 'denied' && !pushEnabled}
-                <div class="px-3 py-2 rounded-lg text-[11.5px]" style="background:color-mix(in oklab,var(--danger) 12%,transparent);color:var(--danger-ink)">
+                <div class="px-3 py-2 rounded-lg text-[12px]" style="background:color-mix(in oklab,var(--danger) 12%,transparent);color:var(--danger-ink)">
                    ⚠️ A böngésződ letiltotta az értesítéseket. Engedélyezni a böngésző beállításaiban tudod (címsor melletti zár ikon → Notifications → Allow).
                 </div>
               {/if}
 
               {#if subscriptions.length > 0}
                 <div class="pt-3 border-t hairline">
-                  <p class="eyebrow text-[10px] mb-2">Eszközök ({subscriptions.length})</p>
+                  <p class="eyebrow mb-2">Eszközök ({subscriptions.length})</p>
                   <ul class="space-y-1.5">
                     {#each subscriptions as s}
                       <li class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg" style="background:var(--bg-elev)">
                         <div class="flex-1 min-w-0">
                           <p class="text-[12px] font-semibold text-fg-1 truncate">{s.device}</p>
-                          <p class="text-[10px] text-fg-3 font-mono-tnum truncate">{s.token.slice(0, 16)}…</p>
+                          <p class="text-[12px] text-fg-3 font-mono-tnum truncate">{s.token.slice(0, 16)}…</p>
                         </div>
                         <label class="flex items-center gap-2 cursor-pointer flex-shrink-0">
                           <input type="checkbox" checked={s.enabled} onchange={(e) => toggleSubEnabled(s.id, (e.target as HTMLInputElement).checked)}
                             class="w-4 h-4 rounded" style="accent-color:var(--accent)" />
                         </label>
-                        <button type="button" onclick={() => deleteSub(s.id)} class="p-1 rounded-md transition-colors hover:bg-[color:var(--line)]" title="Eszköz eltávolítása" style="color:var(--fg-3)">
+                        <button type="button" onclick={() => deleteSub(s)} class="p-1 rounded-md transition-colors hover:bg-[color:var(--line)]" title="Eszköz eltávolítása" style="color:var(--fg-3)">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M6 6l1 14a2 2 0 002 2h6a2 2 0 002-2l1-14"/>
                           </svg>
@@ -645,7 +654,7 @@
               {/if}
 
               <div class="pt-3 border-t hairline {!pushEnabled ? 'opacity-55' : ''}">
-                <p class="eyebrow text-[10px] mb-2">Mely eseményről értesüljek?</p>
+                <p class="eyebrow mb-2">Mely eseményről értesüljek?</p>
                 <!-- Event toggles -->
                 {#each [
                   { key: 'tuesdayReminder', label: 'Kedd reggeli emlékeztető', sub: 'Ha még nem jelentkeztél' },
@@ -657,7 +666,7 @@
                   <label class="flex items-center justify-between gap-3 py-2 cursor-pointer {!pushEnabled ? 'opacity-55' : ''}">
                     <div>
                       <span class="text-[13px] text-fg-1">{label}</span>
-                      <p class="text-[10.5px] text-fg-3 mt-0.5">{sub}</p>
+                      <p class="text-[12px] text-fg-3 mt-0.5">{sub}</p>
                     </div>
                     <input type="checkbox" disabled={!pushEnabled} bind:checked={prefs.events[key as keyof typeof prefs.events]} onchange={savePrefs}
                       class="w-4 h-4 rounded flex-shrink-0" style="accent-color:var(--accent)" />
@@ -675,14 +684,14 @@
                   <div class="flex items-center justify-between gap-2 pl-4">
                     <input type="time" disabled={!pushEnabled} bind:value={prefs.quietHours.from} onchange={savePrefs}
                       class="rounded-[10px] border px-2 py-1 text-[12px] font-mono-tnum text-fg-1 flex-1" style="border-color:var(--line-strong); background:var(--bg-card)" />
-                    <span class="text-[11px] text-fg-3">—</span>
+                    <span class="text-[12px] text-fg-3">—</span>
                     <input type="time" disabled={!pushEnabled} bind:value={prefs.quietHours.to} onchange={savePrefs}
                       class="rounded-[10px] border px-2 py-1 text-[12px] font-mono-tnum text-fg-1 flex-1" style="border-color:var(--line-strong); background:var(--bg-card)" />
                   </div>
                 {/if}
               </div>
 
-              <p class="text-[10.5px] text-fg-3 text-center pt-1">
+              <p class="text-[12px] text-fg-3 text-center pt-1">
                 Csapatszintű emlékeztető: <b>kedd 09:00</b> (Magyarország).
                 Egyénileg csak ki/be kapcsolható.
               </p>
@@ -697,7 +706,7 @@
           </div>
           <div class="card p-4" style="border-radius:22px">
             <label class="block">
-              <span class="text-[10px] font-semibold text-fg-3 block mb-1">Megjelenítendő név</span>
+              <span class="text-[12px] font-semibold text-fg-3 block mb-1">Megjelenítendő név</span>
               <input type="text" bind:value={nameEdit}
                 class="w-full rounded-[12px] border px-3 py-2.5 text-[14px] text-fg-1 focus:outline-none"
                 style="border-color:var(--line-strong); background:var(--bg-card)" />
@@ -717,7 +726,7 @@
 
   {#if toast}
     <div class="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full shadow-lg text-[12.5px] font-semibold fade-up transition-all"
-      style="bottom:24px; {toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:#047857' : toast.kind === 'error' ? 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)' : 'background:color-mix(in oklab,#0ea5e9 14%,var(--bg-card));border:1px solid color-mix(in oklab,#0ea5e9 30%,var(--line));color:#0369a1'}">
+      style="bottom:24px; {toast.kind === 'success' ? 'background:color-mix(in oklab,#10b981 14%,var(--bg-card));border:1px solid color-mix(in oklab,#10b981 30%,var(--line));color:var(--accent-ink)' : toast.kind === 'error' ? 'background:color-mix(in oklab,var(--danger) 14%,var(--bg-card));border:1px solid color-mix(in oklab,var(--danger) 30%,var(--line));color:var(--danger-ink)' : 'background:color-mix(in oklab,#0ea5e9 14%,var(--bg-card));border:1px solid color-mix(in oklab,#0ea5e9 30%,var(--line));color:var(--info-ink)'}">
       {toast.msg}
     </div>
   {/if}

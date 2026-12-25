@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Header from '../components/Header.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import { authState } from '../lib/auth.svelte';
   import { getAllAttendanceRecords, type RawAttendance } from '../lib/firestore';
   import { getInitials } from '../lib/avatar';
 
@@ -93,9 +95,10 @@
         {/each}
       </div>
     {:else if yearStats.length === 0}
-      <div class="px-5 pt-12 text-center fade-up">
-        <p class="text-[16px] font-semibold text-fg-1 mb-1">Nincs adat</p>
-        <p class="text-[13px] text-fg-3">Még nincs rögzített részvétel.</p>
+      <div class="px-5 pt-5 pb-12">
+        <EmptyState icon="📊" title="Még nincs rögzített részvétel"
+          text="A statisztikák az első rögzített alkalom után jelennek meg."
+          action={authState.isEditor ? { label: 'Jelenlét rögzítése', href: '#/admin' } : undefined} />
       </div>
     {:else}
       <div class="px-5 pt-5 pb-12 space-y-4 fade-up">
@@ -105,11 +108,11 @@
             <div class="absolute -top-3 -right-3 w-16 h-16 rounded-full" style="background:color-mix(in oklab,var(--accent) 10%,transparent);filter:blur(10px)"></div>
             <div class="relative">
               <div class="flex items-center justify-between mb-2">
-                <span class="eyebrow text-[10px]">Összes alkalom</span>
+                <span class="eyebrow">Összes alkalom</span>
                 <span class="w-1.5 h-1.5 rounded-full" style="background:var(--accent)"></span>
               </div>
               <p class="font-mono-tnum font-semibold text-[28px] leading-none num-display text-fg-1">{allTimeSessions}</p>
-              <p class="text-[11px] text-fg-3 mt-1">
+              <p class="text-[12px] text-fg-3 mt-1">
                 {yearStats.length > 1 ? `${yearStats[yearStats.length - 1].year}–${yearStats[0].year}` : yearStats[0]?.year}
               </p>
             </div>
@@ -119,11 +122,11 @@
             <div class="absolute -top-3 -right-3 w-16 h-16 rounded-full" style="background:rgba(14,165,233,0.10);filter:blur(10px)"></div>
             <div class="relative">
               <div class="flex items-center justify-between mb-2">
-                <span class="eyebrow text-[10px]">Egyedi játékos</span>
+                <span class="eyebrow">Egyedi játékos</span>
                 <span class="w-1.5 h-1.5 rounded-full" style="background:#0ea5e9"></span>
               </div>
               <p class="font-mono-tnum font-semibold text-[28px] leading-none num-display text-fg-1">{allTimePlayers}</p>
-              <p class="text-[11px] text-fg-3 mt-1">összesen</p>
+              <p class="text-[12px] text-fg-3 mt-1">összesen</p>
             </div>
           </div>
         </div>
@@ -136,17 +139,17 @@
             <div class="flex items-start justify-between mb-3">
               <div>
                 <p class="font-mono-tnum font-semibold text-[26px] leading-none num-display text-fg-1">{ys.year}</p>
-                <p class="eyebrow text-[10px] mt-1">{ys.sessions} alkalom · ~{ys.avgAttendees} fő / alkalom</p>
+                <p class="eyebrow mt-1">{ys.sessions} alkalom · ~{ys.avgAttendees} fő / alkalom</p>
               </div>
               {#if ys.topPlayer}
                 <div class="flex items-center gap-2">
-                  <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[9px]"
+                  <div class="rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-[11px]"
                        style="width:28px;height:28px;background:linear-gradient(135deg,hsl({hue} 80% 88%) 0%,hsl({(hue+30)%360} 75% 78%) 100%);color:hsl({hue} 60% 30%)">
                     {getInitials(ys.topPlayer)}
                   </div>
                   <div>
-                    <p class="text-[11px] font-semibold text-fg-1">{ys.topPlayer}</p>
-                    <p class="text-[10px] text-fg-3">{ys.topPlayerCount} alkalom</p>
+                    <p class="text-[12px] font-semibold text-fg-1">{ys.topPlayer}</p>
+                    <p class="text-[12px] text-fg-3">{ys.topPlayerCount} alkalom</p>
                   </div>
                 </div>
               {/if}
@@ -158,7 +161,7 @@
                 {@const cls = v === 0 ? 'bar-empty' : 'bar-emerald'}
                 <div class="flex-1 flex flex-col items-center gap-0.5 min-w-0">
                   <div class="bar-fill w-full max-w-[14px] rounded-t-[4px] {cls}" style="height:{h}px;animation-delay:{i*30}ms"></div>
-                  <span class="text-[8px] text-fg-3">{MONTH_SHORT[i]?.slice(0, 1)}</span>
+                  <span class="text-[11px] text-fg-3">{MONTH_SHORT[i]?.slice(0, 1)}</span>
                 </div>
               {/each}
             </div>
